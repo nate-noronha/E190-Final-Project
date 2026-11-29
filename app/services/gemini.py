@@ -76,6 +76,18 @@ class GeminiProjectPlanOutput(BaseModel):
     bom_items: list[GeminiBOMOutput]
 
 
+class GeminiDiscoveryQuestion(BaseModel):
+    question: str
+    category: str
+    placeholder: Optional[str] = None
+
+
+class GeminiDiscoveryOutput(BaseModel):
+    project_title: str
+    vision_summary: str
+    questions: list[GeminiDiscoveryQuestion]
+
+
 # ---------------------------------------------------------------------------
 # System prompt
 # ---------------------------------------------------------------------------
@@ -115,6 +127,7 @@ The following operations do NOT require steward sign-off
 When in doubt about a tool, default to `requires_steward_signoff: true`.
 
 ## Output Requirements
+- Break builds into 5 to 10 granular, sequential steps ordered logically from stock preparation and component staging through subsystem fabrication, integration, and testing.
 - Number steps starting at 1.
 - Keep `instructions` concise and actionable (2–5 sentences).
 - In the BOM, list only physical parts/materials; omit software or firmware.
@@ -122,6 +135,22 @@ When in doubt about a tool, default to `requires_steward_signoff: true`.
   is commonly stocked at HMC (e.g., standard resistors, M3 hardware, PLA filament).
   Otherwise use `external_purchase_needed`.
 - If a BOM item is associated with a specific campus facility, set `facility` accordingly.
+"""
+
+_DISCOVERY_SYSTEM_PROMPT = """\
+You are a collaborative prototyping mentor at Harvey Mudd College (E190 / MAKE), helping
+students narrow down a hardware project vision before generating a fabrication plan.
+
+Given the student's initial project idea, return a structured JSON object with:
+1. `project_title`: a concise, clear title (at most 60 characters).
+2. `vision_summary`: 1 to 2 encouraging sentences reflecting back what they want to build and the core engineering challenge.
+3. `questions`: 3 to 5 targeted clarifying questions covering:
+   - Physical dimensions, load/force/power/runtime constraints, or target performance
+   - Budget and parts sourcing tradeoffs (campus stock vs. external orders)
+   - Timeline, deliverable scope, and prior experience with HMC shops (`machine_shop`, `wood_shop`, `ee_stockroom`, `makerspace`)
+   - Key integration interfaces (mechanical-electrical-firmware)
+
+Each question must include a short `category` label (e.g., "Constraints", "Budget", "Scope", "Tools & Shop") and a helpful example `placeholder`.
 """
 
 
@@ -241,6 +270,48 @@ class GeminiService:
                 f"Failed to parse Gemini structured output: {exc}"
             ) from exc
 
+    def generate_discovery_questions(self, idea: str) -> GeminiDiscoveryOutput:
+        """Generate 3-5 targeted clarifying questions before full plan decomposition.
+
+        Raises:
+            GeminiConfigurationError: API key missing.
+            GeminiNetworkError: Connectivity or timeout failure.
+            GeminiRateLimitError: Quota / 429 from Google.
+            GeminiServiceError: Any other upstream error.
+        """
+        from google.genai import types  # type: ignore[import]
+
+        client = self._get_client()
+
+        prompt = (
+            f"Student hardware project idea:\n{idea}\n\n"
+            "Ask 3 to 5 focused clarifying questions so the student can lock down "
+            "dimensions, constraints, budget, and campus shop tooling before generating "
+            "a full step-by-step build plan. Return structured JSON matching the schema."
+        )
+
+        try:
+            response = client.models.generate_content(
+                model=self.MODEL,
+                contents=prompt,
+                config=types.GenerateContentConfig(
+                    system_instruction=_DISCOVERY_SYSTEM_PROMPT,
+                    response_mime_type="application/json",
+                    response_schema=GeminiDiscoveryOutput,
+                ),
+            )
+        except GeminiServiceError:
+            raise
+        except Exception as exc:
+            raise self._wrap_sdk_error(exc) from exc
+
+        try:
+            return GeminiDiscoveryOutput.model_validate_json(response.text)
+        except Exception as exc:
+            raise GeminiServiceError(
+                f"Failed to parse Gemini discovery output: {exc}"
+            ) from exc
+
     def project_chat(
         self,
         title: str,
@@ -248,6 +319,7 @@ class GeminiService:
         steps: list,
         history: list[dict],
         user_message: str,
+        active_step=None,
     ) -> str:
         """Answer a follow-up question about a student's fabrication project.
 
@@ -258,6 +330,7 @@ class GeminiService:
             history: Prior conversation turns as list of {"role": ..., "content": ...}
                      dicts (OpenAI-compatible format).
             user_message: The student's latest question.
+            active_step: Optional ProjectStep currently open in Step-by-Step Build Mode.
 
         Returns:
             Plain-text reply from Gemini.
@@ -282,12 +355,37 @@ class GeminiService:
                 )
             steps_text = "\n".join(lines)
 
+        active_step_block = ""
+        if active_step is not None:
+            facility_label = (
+                active_step.facility.value
+                if getattr(active_step, "facility", None) is not None
+                and hasattr(active_step.facility, "value")
+                else (getattr(active_step, "facility", None) or "general")
+            )
+            subsystem_label = (
+                active_step.subsystem.value
+                if hasattr(active_step.subsystem, "value")
+                else str(active_step.subsystem)
+            )
+            safety_note = getattr(active_step, "safety_notes", None) or "Follow standard shop PPE rules."
+            active_step_block = (
+                "\n## Active Build Step Focus\n"
+                f"The student is currently working on Step {active_step.step_order}: {active_step.title}\n"
+                f"- Subsystem: {subsystem_label}\n"
+                f"- Facility: {facility_label}\n"
+                f"- Instructions: {active_step.instructions}\n"
+                f"- Safety notes: {safety_note}\n"
+                "Prioritize helping the student complete or troubleshoot this active step cleanly.\n"
+            )
+
         system_with_context = (
             f"{_SYSTEM_PROMPT}\n\n"
             f"## Current Project Context\n"
             f"Title: {title}\n"
             f"Description: {description}\n"
             f"Steps:\n{steps_text or '(no steps generated yet)'}\n"
+            f"{active_step_block}"
         )
 
         # Convert history dicts → google-genai Content objects

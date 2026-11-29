@@ -62,12 +62,62 @@
   // State
   let currentActiveStudentId = null;
   let currentProjectId = null;
+  let currentProject = null;
+  let currentStepOrder = 1;
+  let workspaceStage = "welcome"; // "welcome" | "discovery" | "plan" | "build"
+  let discoveryChatAnswers = [];
   let currentSubsystemFilter = "all";
   let cachedSteps = [];
   let chatHistory = [];
   let lastFailedChatPayload = null;
   let currentUser = null;
   let authMode = "login";
+
+  // Phase 3 Workspace Mode, Discovery, Plan Overview & Build Mode DOM Elements
+  const workspaceModeNav = document.getElementById("workspace-mode-nav");
+  const btnModePlan = document.getElementById("btn-mode-plan");
+  const btnModeBuild = document.getElementById("btn-mode-build");
+
+  const discoveryStage = document.getElementById("discovery-stage");
+  const discoveryProjectTitle = document.getElementById("discovery-project-title");
+  const discoveryVisionSummary = document.getElementById("discovery-vision-summary");
+  const discoveryAlertBox = document.getElementById("discovery-alert-box");
+  const discoveryAlertTitle = document.getElementById("discovery-alert-title");
+  const discoveryAlertMessage = document.getElementById("discovery-alert-message");
+  const btnRetryPlanGen = document.getElementById("btn-retry-plan-gen");
+  const discoveryForm = document.getElementById("discovery-form");
+  const discoveryQuestionsList = document.getElementById("discovery-questions-list");
+  const discoveryExtraNotes = document.getElementById("discovery-extra-notes");
+  const btnSkipDiscovery = document.getElementById("btn-skip-discovery");
+  const btnGenerateFullPlan = document.getElementById("btn-generate-full-plan");
+
+  const planOverviewSection = document.getElementById("plan-overview-section");
+  const planOverviewTitle = document.getElementById("plan-overview-title");
+  const planSummaryText = document.getElementById("plan-summary-text");
+  const planCompletionBadge = document.getElementById("plan-completion-badge");
+  const planSubsystemPills = document.getElementById("plan-subsystem-pills");
+  const planBomSummary = document.getElementById("plan-bom-summary");
+  const btnOpenBomDrawer = document.getElementById("btn-open-bom-drawer");
+  const btnStartBuildMode = document.getElementById("btn-start-build-mode");
+  const manufacturingFlowSection = document.getElementById("manufacturing-flow-section");
+
+  const buildModeSection = document.getElementById("build-mode-section");
+  const buildStepCounter = document.getElementById("build-step-counter");
+  const buildProgressBar = document.getElementById("build-progress-bar");
+  const btnBackToPlan = document.getElementById("btn-back-to-plan");
+  const activeStepCard = document.getElementById("active-step-card");
+  const activeStepNumber = document.getElementById("active-step-number");
+  const activeStepFacility = document.getElementById("active-step-facility");
+  const activeStepSubsystem = document.getElementById("active-step-subsystem");
+  const activeStepStatusPill = document.getElementById("active-step-status-pill");
+  const activeStepTitle = document.getElementById("active-step-title");
+  const activeStepInstructions = document.getElementById("active-step-instructions");
+  const activeStepSafety = document.getElementById("active-step-safety");
+  const activeStepSafetyText = document.getElementById("active-step-safety-text");
+  const buildCompleteBanner = document.getElementById("build-complete-banner");
+  const btnPrevStep = document.getElementById("btn-prev-step");
+  const btnAskAboutStep = document.getElementById("btn-ask-about-step");
+  const btnCompleteNextStep = document.getElementById("btn-complete-next-step");
 
   // Auth & Account DOM Elements
   const btnOpenAuth = document.getElementById("btn-open-auth");
@@ -401,12 +451,25 @@
     if (!preset) return;
 
     currentProjectId = null;
+    currentProject = {
+      id: null,
+      title: preset.title,
+      description: preset.description,
+      plan_summary: preset.description,
+      steps: preset.steps,
+      bom_items: preset.bom_items,
+      current_step_order: 1,
+    };
+    currentStepOrder = 1;
+    discoveryChatAnswers = [];
     markActiveProjectInSidebar("data-project-preset", presetKey);
 
     if (topbarProjectTitle) topbarProjectTitle.textContent = preset.title;
 
     renderGeneratedSteps(preset.steps);
     renderBOMTable(preset.bom_items);
+    renderPlanOverview(currentProject);
+    setWorkspaceStage("plan");
 
     chatHistory = [];
     if (chatThreadList) {
@@ -419,23 +482,44 @@
     try {
       const res = await fetch(`/api/projects/${projectId}`, {
         headers: { Accept: "application/json" },
+        credentials: "same-origin",
       });
       if (!res.ok) return;
       const proj = await res.json();
       currentProjectId = proj.id;
+      currentProject = proj;
+      cachedSteps = proj.steps || [];
+      currentStepOrder = proj.current_step_order || 1;
+      discoveryChatAnswers = [];
       markActiveProjectInSidebar("data-project-id", String(proj.id));
 
       if (topbarProjectTitle) topbarProjectTitle.textContent = proj.title;
 
-      renderGeneratedSteps(proj.steps || []);
       renderBOMTable(proj.bom_items || []);
+
+      if (cachedSteps.length > 0) {
+        renderGeneratedSteps(cachedSteps);
+        renderPlanOverview(proj);
+        setWorkspaceStage("plan");
+      } else {
+        if (discoveryProjectTitle) discoveryProjectTitle.textContent = proj.title;
+        if (discoveryVisionSummary) {
+          discoveryVisionSummary.textContent = proj.plan_summary || proj.description || "";
+        }
+        renderDiscoveryQuestions([]);
+        if (discoveryExtraNotes) discoveryExtraNotes.value = proj.discovery_notes || "";
+        hideDiscoveryError();
+        setWorkspaceStage("discovery");
+      }
 
       chatHistory = [];
       if (chatThreadList) {
         chatThreadList.innerHTML = "";
         appendChatMessage(
           "model",
-          `Loaded project "${proj.title}" (#${proj.id}) with ${(proj.steps || []).length} manufacturing operations.`
+          cachedSteps.length > 0
+            ? `Loaded project "${proj.title}" (#${proj.id}) with ${cachedSteps.length} manufacturing operations.`
+            : `Loaded draft vision "${proj.title}" (#${proj.id}). Add notes or click "Generate Full Plan" above.`
         );
       }
     } catch (err) {
@@ -482,9 +566,17 @@
 
   btnNewProject?.addEventListener("click", () => {
     currentProjectId = null;
+    currentProject = null;
+    cachedSteps = [];
+    currentStepOrder = 1;
+    discoveryChatAnswers = [];
+    chatHistory = [];
+    if (stepsList) stepsList.innerHTML = "";
+    if (discoveryQuestionsList) discoveryQuestionsList.innerHTML = "";
+    if (discoveryExtraNotes) discoveryExtraNotes.value = "";
     markActiveProjectInSidebar("data-project-id", "__none__");
     if (topbarProjectTitle) topbarProjectTitle.textContent = "New Hardware Prototype";
-    if (welcomeHero) welcomeHero.removeAttribute("hidden");
+    setWorkspaceStage("welcome");
     if (chatInput) {
       chatInput.value = "";
       chatInput.focus();
@@ -759,6 +851,9 @@
     currentUser = null;
     currentActiveStudentId = null;
     currentProjectId = null;
+    currentProject = null;
+    currentStepOrder = 1;
+    discoveryChatAnswers = [];
     cachedSteps = [];
     chatHistory = [];
     lastFailedChatPayload = null;
@@ -769,10 +864,12 @@
         : document.getElementById("projects-history-list");
     if (historyEl) historyEl.innerHTML = "";
     if (stepsList) stepsList.innerHTML = "";
+    if (discoveryQuestionsList) discoveryQuestionsList.innerHTML = "";
+    if (discoveryExtraNotes) discoveryExtraNotes.value = "";
 
     markActiveProjectInSidebar("data-project-id", "__none__");
     if (topbarProjectTitle) topbarProjectTitle.textContent = "New Hardware Prototype";
-    if (welcomeHero) welcomeHero.removeAttribute("hidden");
+    setWorkspaceStage("welcome");
     renderAccountPanel();
   });
 
@@ -855,10 +952,17 @@
       li.id = `step-card-${stepId}`;
       li.dataset.subsystem = subsystem;
 
+      const safetyInlineHtml = step.safety_notes
+        ? `<p class="step-safety-inline"><strong>&#9888; Safety Note:</strong> ${escapeHtml(step.safety_notes)}</p>`
+        : "";
+
       const footerStatusHtml = `
         <footer class="step-status-footer">
           <button type="button" class="btn-toggle-step" data-step-id="${escapeHtml(String(stepId))}" data-completed="${isCompleted ? "true" : "false"}">
             ${isCompleted ? "[✓ COMPLETED]" : "[MARK OPERATION COMPLETE]"}
+          </button>
+          <button type="button" class="btn-jump-step" data-step-order="${escapeHtml(String(step.step_order || idx + 1))}">
+            Build This Step &rarr;
           </button>
         </footer>
       `;
@@ -874,6 +978,7 @@
           <p class="step-instruction">
             ${escapeHtml(step.instructions)}
           </p>
+          ${safetyInlineHtml}
           ${footerStatusHtml}
         </article>
       `;
@@ -950,6 +1055,537 @@
       },
     };
   }
+
+  /* ==========================================================================
+     10B. PHASE 3: WORKSPACE STAGES (DISCOVERY, PLAN OVERVIEW & BUILD MODE)
+     ========================================================================== */
+  function toggleElementVisible(el, visible) {
+    if (!el) return;
+    if (visible) {
+      el.removeAttribute("hidden");
+    } else {
+      el.setAttribute("hidden", "");
+    }
+  }
+
+  function formatLabel(value) {
+    return String(value || "")
+      .replace(/_/g, " ")
+      .toUpperCase();
+  }
+
+  function showDiscoveryError(errorCode, errorDetail) {
+    if (!discoveryAlertBox || !discoveryAlertMessage) return;
+    if (discoveryAlertTitle) {
+      discoveryAlertTitle.textContent = `PLAN GENERATION FAILED • [${errorCode}]`;
+    }
+    discoveryAlertMessage.textContent = `${errorCode}: ${errorDetail}`;
+    discoveryAlertBox.removeAttribute("hidden");
+  }
+
+  function hideDiscoveryError() {
+    if (discoveryAlertBox) {
+      discoveryAlertBox.setAttribute("hidden", "");
+    }
+  }
+
+  function setWorkspaceStage(stage) {
+    workspaceStage = stage;
+    const hasSteps = Array.isArray(cachedSteps) && cachedSteps.length > 0;
+
+    toggleElementVisible(welcomeHero, stage === "welcome");
+    toggleElementVisible(workspaceModeNav, (stage === "plan" || stage === "build") && hasSteps);
+    toggleElementVisible(discoveryStage, stage === "discovery");
+    toggleElementVisible(planOverviewSection, stage === "plan");
+    toggleElementVisible(manufacturingFlowSection, stage === "plan");
+    toggleElementVisible(buildModeSection, stage === "build");
+
+    if (stage === "plan") {
+      btnModePlan?.classList.add("active");
+      btnModePlan?.setAttribute("aria-pressed", "true");
+      btnModeBuild?.classList.remove("active");
+      btnModeBuild?.setAttribute("aria-pressed", "false");
+      if (chatStatusBadge) chatStatusBadge.textContent = "[STATUS: READY]";
+      if (chatInput) {
+        chatInput.placeholder = "Ask anything about your build plan or compare alternatives...";
+      }
+      if (chatActionStatus) {
+        chatActionStatus.textContent = "Plan overview ready • Switch to Step-by-Step Build or ask a question.";
+      }
+    } else if (stage === "build") {
+      btnModeBuild?.classList.add("active");
+      btnModeBuild?.setAttribute("aria-pressed", "true");
+      btnModePlan?.classList.remove("active");
+      btnModePlan?.setAttribute("aria-pressed", "false");
+      renderBuildModeStep();
+    } else if (stage === "discovery") {
+      if (chatStatusBadge) chatStatusBadge.textContent = "[STAGE: DISCOVERY]";
+      if (chatInput) {
+        chatInput.placeholder = "Add extra details or constraints, then click Generate Full Plan...";
+      }
+      if (chatActionStatus) {
+        chatActionStatus.textContent = "Answer the clarifying questions above, or add notes here.";
+      }
+    } else {
+      if (chatStatusBadge) chatStatusBadge.textContent = "[STATUS: READY]";
+      if (chatInput) {
+        chatInput.placeholder = "Ask anything about your build, or describe a new project...";
+      }
+      if (chatActionStatus) {
+        chatActionStatus.textContent = "Chat ready • Describe your build or ask a question.";
+      }
+    }
+  }
+
+  function renderDiscoveryQuestions(questions) {
+    if (!discoveryQuestionsList) return;
+    discoveryQuestionsList.innerHTML = "";
+
+    const list = Array.isArray(questions) ? questions : [];
+    if (list.length === 0) {
+      const emptyItem = document.createElement("li");
+      emptyItem.className = "discovery-question-item";
+      emptyItem.innerHTML = `<p class="discovery-summary">Share any constraints, dimensions, budget, or shop tool preferences below, then click <strong>Generate Full Plan</strong>.</p>`;
+      discoveryQuestionsList.appendChild(emptyItem);
+      return;
+    }
+
+    list.forEach((item, idx) => {
+      const li = document.createElement("li");
+      li.className = "discovery-question-item";
+      const inputId = `discovery-q-${idx}`;
+      const category = item.category || "Vision";
+      const question = item.question || "";
+      const placeholder = item.placeholder || "Type your answer...";
+
+      li.innerHTML = `
+        <label for="${inputId}" class="discovery-question-label">
+          <kbd>${escapeHtml(category)}</kbd>
+          <span>${escapeHtml(question)}</span>
+        </label>
+        <textarea id="${inputId}" class="stark-textarea discovery-answer-input" rows="2" data-question="${escapeHtml(question)}" placeholder="${escapeHtml(placeholder)}"></textarea>
+      `;
+      discoveryQuestionsList.appendChild(li);
+    });
+  }
+
+  function compileDiscoveryAnswers() {
+    const chunks = [];
+    if (discoveryQuestionsList) {
+      const inputs = discoveryQuestionsList.querySelectorAll(".discovery-answer-input");
+      inputs.forEach((textarea) => {
+        const ans = (textarea.value || "").trim();
+        const q = (textarea.dataset.question || "").trim();
+        if (ans) {
+          chunks.push(q ? `Q: ${q}\nA: ${ans}` : ans);
+        }
+      });
+    }
+
+    const extra = (discoveryExtraNotes?.value || "").trim();
+    if (extra) {
+      chunks.push(`Additional notes: ${extra}`);
+    }
+
+    discoveryChatAnswers.forEach((note) => {
+      const cleaned = (note || "").trim();
+      if (cleaned) {
+        chunks.push(`Note: ${cleaned}`);
+      }
+    });
+
+    return chunks.length > 0 ? chunks.join("\n\n") : null;
+  }
+
+  function renderPlanOverview(project) {
+    if (!planOverviewSection || !project) return;
+
+    if (planOverviewTitle) {
+      planOverviewTitle.textContent = project.title || "Hardware Build Plan";
+    }
+    if (planSummaryText) {
+      planSummaryText.textContent = project.plan_summary || project.description || "";
+    }
+
+    const steps = Array.isArray(cachedSteps) ? cachedSteps : [];
+    const doneCount = steps.filter((s) => Boolean(s.is_completed)).length;
+    if (planCompletionBadge) {
+      planCompletionBadge.textContent = `${doneCount} / ${steps.length} STEPS DONE`;
+    }
+
+    if (planSubsystemPills) {
+      const counts = {};
+      steps.forEach((s) => {
+        const key = String(s.subsystem || "assembly").toUpperCase();
+        counts[key] = (counts[key] || 0) + 1;
+      });
+      planSubsystemPills.innerHTML = "";
+      Object.entries(counts).forEach(([name, count]) => {
+        const li = document.createElement("li");
+        li.className = "plan-subsystem-pill";
+        li.textContent = `${name}: ${count}`;
+        planSubsystemPills.appendChild(li);
+      });
+    }
+
+    const bomItems = Array.isArray(project.bom_items) ? project.bom_items : [];
+    const campusCount = bomItems.filter((b) => b.source_status === "in_stock_on_campus").length;
+    const externalCount = bomItems.length - campusCount;
+    if (planBomSummary) {
+      planBomSummary.textContent =
+        bomItems.length > 0
+          ? `BOM: ${bomItems.length} parts (${campusCount} on campus, ${externalCount} external orders)`
+          : "BOM: No physical parts listed yet.";
+    }
+
+    if (btnStartBuildMode) {
+      if (steps.length === 0) {
+        btnStartBuildMode.disabled = true;
+        btnStartBuildMode.textContent = "Start Step-by-Step Build →";
+      } else {
+        btnStartBuildMode.disabled = false;
+        const clamped = Math.max(1, Math.min(currentStepOrder || 1, steps.length));
+        btnStartBuildMode.textContent =
+          clamped > 1
+            ? `Resume Step ${clamped} of ${steps.length} →`
+            : "Start Step-by-Step Build →";
+      }
+    }
+  }
+
+  async function persistCurrentStepOrder(newOrder) {
+    if (!currentProjectId) return;
+    try {
+      const res = await fetch(`/api/projects/${currentProjectId}/progress`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
+        credentials: "same-origin",
+        body: JSON.stringify({ current_step_order: newOrder }),
+      });
+      if (res.ok) {
+        const updated = await res.json();
+        currentProject = updated;
+      }
+    } catch (err) {
+      console.warn("Could not persist step progress:", err);
+    }
+  }
+
+  function renderBuildModeStep() {
+    if (!buildModeSection) return;
+    const steps = Array.isArray(cachedSteps) ? cachedSteps : [];
+    if (steps.length === 0) return;
+
+    currentStepOrder = Math.max(1, Math.min(currentStepOrder || 1, steps.length));
+    const step = steps[currentStepOrder - 1];
+    if (!step) return;
+
+    if (buildStepCounter) {
+      buildStepCounter.textContent = `STEP ${currentStepOrder} OF ${steps.length}`;
+    }
+    if (buildProgressBar) {
+      buildProgressBar.max = steps.length;
+      buildProgressBar.value = currentStepOrder;
+    }
+
+    if (activeStepNumber) {
+      const padded = String(step.step_order || currentStepOrder).padStart(2, "0");
+      activeStepNumber.innerHTML = `<kbd>OP ${escapeHtml(padded)}</kbd>`;
+    }
+    if (activeStepFacility) {
+      activeStepFacility.textContent = `[${formatLabel(step.facility || "general")}]`;
+    }
+    if (activeStepSubsystem) {
+      activeStepSubsystem.innerHTML = `<kbd>[${escapeHtml(formatLabel(step.subsystem || "assembly"))}]</kbd>`;
+    }
+
+    const isDone = Boolean(step.is_completed);
+    if (activeStepStatusPill) {
+      activeStepStatusPill.textContent = isDone ? "✓ COMPLETED" : "IN PROGRESS";
+      activeStepStatusPill.classList.toggle("is-done", isDone);
+    }
+    if (activeStepTitle) {
+      activeStepTitle.textContent = step.title || "";
+    }
+    if (activeStepInstructions) {
+      activeStepInstructions.textContent = step.instructions || "";
+    }
+
+    const safetyNote = (step.safety_notes || "").trim();
+    if (activeStepSafety && activeStepSafetyText) {
+      if (safetyNote) {
+        activeStepSafetyText.textContent = safetyNote;
+        activeStepSafety.removeAttribute("hidden");
+      } else if (step.requires_steward_signoff) {
+        activeStepSafetyText.textContent =
+          "Verify machine guards, speed/feed setup, and required PPE with shop staff before operating equipment.";
+        activeStepSafety.removeAttribute("hidden");
+      } else {
+        activeStepSafetyText.textContent = "";
+        activeStepSafety.setAttribute("hidden", "");
+      }
+    }
+
+    const allDone = steps.length > 0 && steps.every((s) => Boolean(s.is_completed));
+    if (buildCompleteBanner) {
+      if (allDone) {
+        buildCompleteBanner.removeAttribute("hidden");
+      } else {
+        buildCompleteBanner.setAttribute("hidden", "");
+      }
+    }
+
+    if (btnPrevStep) {
+      btnPrevStep.disabled = currentStepOrder <= 1;
+    }
+    if (btnCompleteNextStep) {
+      const isLast = currentStepOrder >= steps.length;
+      btnCompleteNextStep.textContent = isLast
+        ? isDone
+          ? "Completed ✓"
+          : "Complete Final Step ✓"
+        : "Complete & Next Step →";
+    }
+
+    if (chatStatusBadge) {
+      chatStatusBadge.textContent = `[SCOPED TO STEP ${currentStepOrder}]`;
+    }
+    if (chatInput) {
+      chatInput.placeholder = `Ask Wally about Step ${currentStepOrder}: ${step.title}...`;
+    }
+    if (chatActionStatus) {
+      chatActionStatus.textContent = `Build Mode • Asking questions scopes Gemini to Step ${currentStepOrder} of ${steps.length}.`;
+    }
+  }
+
+  async function startDiscoveryForIdea(idea) {
+    const studentId = await ensureStudentUser();
+    if (!studentId) return;
+
+    hideChatError();
+    if (btnSendChat) btnSendChat.disabled = true;
+    if (chatProgress) chatProgress.removeAttribute("hidden");
+
+    const loader = createThinkingLoader("Reviewing your idea & preparing clarifying questions", "inline");
+    const loaderItem = document.createElement("li");
+    loaderItem.className = "chat-message chat-model chat-thinking";
+    loaderItem.appendChild(loader.el);
+    if (chatThreadList) {
+      chatThreadList.appendChild(loaderItem);
+      loaderItem.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+    if (chatStatusBadge) chatStatusBadge.textContent = "[STATUS: DISCOVERY INTERVIEW...]";
+
+    try {
+      const res = await fetch("/api/projects/discover", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
+        credentials: "same-origin",
+        body: JSON.stringify({
+          idea,
+          student_id: studentId,
+        }),
+      });
+
+      if (!res.ok) {
+        const errPayload = await res.json().catch(() => ({}));
+        const errCode = errPayload.error || `HTTP_${res.status}`;
+        const errMsg =
+          errPayload.message || errPayload.detail || res.statusText || "Could not start discovery interview.";
+        showChatError(errCode, errMsg);
+        return;
+      }
+
+      const data = await res.json();
+      if (chatInput) chatInput.value = "";
+
+      currentProject = data.project;
+      currentProjectId = data.project.id;
+      currentStepOrder = 1;
+      cachedSteps = [];
+      discoveryChatAnswers = [];
+      chatHistory = [];
+
+      if (topbarProjectTitle) topbarProjectTitle.textContent = data.project.title;
+      upsertProjectInSidebar(data.project);
+
+      if (discoveryProjectTitle) {
+        discoveryProjectTitle.textContent = data.project.title || "Refine Your Project Vision";
+      }
+      if (discoveryVisionSummary) {
+        discoveryVisionSummary.textContent = data.vision_summary || data.project.plan_summary || idea;
+      }
+      renderDiscoveryQuestions(data.questions || []);
+      if (discoveryExtraNotes) discoveryExtraNotes.value = "";
+      hideDiscoveryError();
+
+      setWorkspaceStage("discovery");
+
+      if (chatThreadList) {
+        appendChatMessage("user", idea);
+        const qCount = Array.isArray(data.questions) ? data.questions.length : 0;
+        appendChatMessage(
+          "model",
+          `I've put together ${qCount} clarifying questions above to narrow down "${data.project.title}". Answer any you know above (or add extra constraints in chat) and click "Generate Full Plan".`
+        );
+      }
+      discoveryStage?.scrollIntoView({ behavior: "smooth", block: "start" });
+    } catch (networkErr) {
+      showChatError("NETWORK_TIMEOUT", networkErr.message || "Could not reach project server.");
+    } finally {
+      loader.stop();
+      loaderItem.remove();
+      if (btnSendChat) btnSendChat.disabled = false;
+      if (chatProgress) chatProgress.setAttribute("hidden", "until-found");
+    }
+  }
+
+  async function generateFullPlanFromDiscovery(skipAnswers = false) {
+    if (!currentProjectId) return;
+    hideDiscoveryError();
+
+    const discoveryAnswers = skipAnswers ? null : compileDiscoveryAnswers();
+    if (btnGenerateFullPlan) btnGenerateFullPlan.disabled = true;
+    if (btnSkipDiscovery) btnSkipDiscovery.disabled = true;
+    if (chatProgress) chatProgress.removeAttribute("hidden");
+
+    const loader = createThinkingLoader("Generating structured build plan & BOM", "block");
+    if (discoveryForm) {
+      discoveryForm.prepend(loader.el);
+    }
+    if (chatStatusBadge) chatStatusBadge.textContent = "[STATUS: GENERATING PLAN...]";
+
+    try {
+      const res = await fetch(`/api/projects/${currentProjectId}/generate-steps`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
+        credentials: "same-origin",
+        body: JSON.stringify({
+          discovery_answers: discoveryAnswers,
+        }),
+      });
+
+      if (!res.ok) {
+        const errPayload = await res.json().catch(() => ({}));
+        const errCode = errPayload.error || `HTTP_${res.status}`;
+        const errMsg =
+          errPayload.message || errPayload.detail || res.statusText || "Plan generation failed.";
+        showDiscoveryError(errCode, errMsg);
+        return;
+      }
+
+      const proj = await res.json();
+      currentProject = proj;
+      currentProjectId = proj.id;
+      cachedSteps = proj.steps || [];
+      currentStepOrder = proj.current_step_order || 1;
+
+      upsertProjectInSidebar(proj);
+      renderGeneratedSteps(cachedSteps);
+      renderBOMTable(proj.bom_items || []);
+      renderPlanOverview(proj);
+      setWorkspaceStage("plan");
+
+      appendChatMessage(
+        "model",
+        `Generated your ${cachedSteps.length}-step build plan for "${proj.title}". Review the overview above or click "Start Step-by-Step Build" to work one step at a time.`
+      );
+      planOverviewSection?.scrollIntoView({ behavior: "smooth", block: "start" });
+    } catch (networkErr) {
+      showDiscoveryError("NETWORK_TIMEOUT", networkErr.message || "Could not connect to server.");
+    } finally {
+      loader.stop();
+      if (btnGenerateFullPlan) btnGenerateFullPlan.disabled = false;
+      if (btnSkipDiscovery) btnSkipDiscovery.disabled = false;
+      if (chatProgress) chatProgress.setAttribute("hidden", "until-found");
+    }
+  }
+
+  discoveryForm?.addEventListener("submit", (e) => {
+    e.preventDefault();
+    generateFullPlanFromDiscovery(false);
+  });
+  btnSkipDiscovery?.addEventListener("click", () => generateFullPlanFromDiscovery(true));
+  btnRetryPlanGen?.addEventListener("click", () => generateFullPlanFromDiscovery(false));
+
+  btnModePlan?.addEventListener("click", () => setWorkspaceStage("plan"));
+  btnModeBuild?.addEventListener("click", () => setWorkspaceStage("build"));
+  btnStartBuildMode?.addEventListener("click", () => setWorkspaceStage("build"));
+  btnBackToPlan?.addEventListener("click", () => setWorkspaceStage("plan"));
+  btnOpenBomDrawer?.addEventListener("click", () => switchTab("tab-copilot"));
+
+  btnPrevStep?.addEventListener("click", async () => {
+    if (currentStepOrder <= 1) return;
+    currentStepOrder -= 1;
+    renderBuildModeStep();
+    await persistCurrentStepOrder(currentStepOrder);
+  });
+
+  btnAskAboutStep?.addEventListener("click", () => {
+    if (!chatInput) return;
+    chatInput.focus();
+    chatInput.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  });
+
+  btnCompleteNextStep?.addEventListener("click", async () => {
+    const steps = Array.isArray(cachedSteps) ? cachedSteps : [];
+    const step = steps[currentStepOrder - 1];
+    if (!step) return;
+
+    if (!step.is_completed) {
+      if (currentProjectId && Number.isInteger(Number(step.id))) {
+        const studentId = await ensureStudentUser();
+        if (!studentId) return;
+        try {
+          const response = await fetch(`/api/steps/${step.id}/toggle-complete`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            credentials: "same-origin",
+            body: JSON.stringify({
+              student_id: studentId,
+              is_completed: true,
+            }),
+          });
+          if (!response.ok) {
+            const errPayload = await response.json().catch(() => ({}));
+            alert(errPayload.detail || "Could not mark step complete.");
+            return;
+          }
+          const updated = await response.json();
+          step.is_completed = Boolean(updated.is_completed);
+        } catch (err) {
+          alert("Could not mark step complete: " + err.message);
+          return;
+        }
+      } else {
+        step.is_completed = true;
+      }
+
+      const listBtn = stepsList?.querySelector(`.btn-toggle-step[data-step-id="${step.id}"]`);
+      if (listBtn) {
+        listBtn.dataset.completed = step.is_completed ? "true" : "false";
+        listBtn.textContent = step.is_completed ? "[✓ COMPLETED]" : "[MARK OPERATION COMPLETE]";
+      }
+      renderPlanOverview(currentProject);
+    }
+
+    if (currentStepOrder < steps.length) {
+      currentStepOrder += 1;
+      renderBuildModeStep();
+      await persistCurrentStepOrder(currentStepOrder);
+    } else {
+      renderBuildModeStep();
+    }
+  });
 
   /* ==========================================================================
      11. CONVERSATIONAL REFINEMENT (CHAT)
@@ -1147,6 +1783,24 @@
     hideChatError();
     lastFailedChatPayload = message;
 
+    // Stage 1 Entry: Initial idea kicks off clarifying Discovery Interview
+    if (!currentProjectId && workspaceStage === "welcome") {
+      await startDiscoveryForIdea(message);
+      return;
+    }
+
+    // Discovery stage chat messages append as extra clarified constraints
+    if (workspaceStage === "discovery") {
+      discoveryChatAnswers.push(message);
+      appendChatMessage("user", message);
+      if (chatInput) chatInput.value = "";
+      if (chatActionStatus) {
+        chatActionStatus.textContent =
+          "Added to your project vision — click 'Generate Full Plan' above when ready!";
+      }
+      return;
+    }
+
     if (!currentProjectId) {
       try {
         const studentId = await ensureStudentUser();
@@ -1157,15 +1811,20 @@
             "Content-Type": "application/json",
             Accept: "application/json",
           },
+          credentials: "same-origin",
           body: JSON.stringify({
-            title: message.split(/[.:;\n]/)[0].trim().slice(0, 60) || "Hardware Project",
-            description: message,
+            title:
+              currentProject?.title ||
+              message.split(/[.:;\n]/)[0].trim().slice(0, 60) ||
+              "Hardware Project",
+            description: currentProject?.description || message,
             student_id: studentId,
           }),
         });
         if (createRes.ok) {
           const newProj = await createRes.json();
           currentProjectId = newProj.id;
+          currentProject = newProj;
           upsertProjectInSidebar(newProj);
           if (topbarProjectTitle) topbarProjectTitle.textContent = newProj.title;
         } else {
@@ -1184,7 +1843,15 @@
     if (btnSendChat) btnSendChat.disabled = true;
     if (chatProgress) chatProgress.removeAttribute("hidden");
 
-    const chatLoader = createThinkingLoader("Generating response", "inline");
+    const activeStep =
+      workspaceStage === "build" && Array.isArray(cachedSteps)
+        ? cachedSteps[currentStepOrder - 1] || null
+        : null;
+    const loaderLabel = activeStep
+      ? `Analyzing Step ${currentStepOrder}: ${activeStep.title}`
+      : "Generating response";
+
+    const chatLoader = createThinkingLoader(loaderLabel, "inline");
     const chatLoaderItem = document.createElement("li");
     chatLoaderItem.className = "chat-message chat-model chat-thinking";
     chatLoaderItem.appendChild(chatLoader.el);
@@ -1196,16 +1863,22 @@
     if (chatActionStatus) chatActionStatus.textContent = "Gemini analyzing tooling parameters and physical constraints...";
 
     try {
+      const chatPayload = {
+        message: message,
+        history: chatHistory,
+      };
+      if (activeStep && Number.isInteger(Number(activeStep.id))) {
+        chatPayload.step_id = Number(activeStep.id);
+      }
+
       const response = await fetch(`/api/projects/${currentProjectId}/chat`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
           Accept: "application/json",
         },
-        body: JSON.stringify({
-          message: message,
-          history: chatHistory,
-        }),
+        credentials: "same-origin",
+        body: JSON.stringify(chatPayload),
       });
 
       if (response.ok) {
@@ -1217,7 +1890,11 @@
         chatHistory.push({ role: "model", content: reply });
 
         appendChatMessage("model", reply);
-        if (chatStatusBadge) chatStatusBadge.textContent = "[STATUS: READY]";
+        if (chatStatusBadge) {
+          chatStatusBadge.textContent = activeStep
+            ? `[SCOPED TO STEP ${currentStepOrder}]`
+            : "[STATUS: READY]";
+        }
         if (chatActionStatus) chatActionStatus.textContent = "Query answered. Ready for follow-up.";
         hideChatError();
       } else {
@@ -1261,33 +1938,56 @@
      12. STEP COMPLETION
      ========================================================================== */
   stepsList?.addEventListener("click", async (e) => {
+    const jumpBtn = e.target.closest(".btn-jump-step");
+    if (jumpBtn) {
+      const targetOrder = parseInt(jumpBtn.dataset.stepOrder, 10) || 1;
+      currentStepOrder = targetOrder;
+      setWorkspaceStage("build");
+      await persistCurrentStepOrder(currentStepOrder);
+      return;
+    }
+
     const toggleBtn = e.target.closest(".btn-toggle-step");
     if (toggleBtn) {
       const stepId = toggleBtn.dataset.stepId;
       const isCurrentlyCompleted = toggleBtn.dataset.completed === "true";
-      const studentId = await ensureStudentUser();
-      if (!studentId) return;
 
-      try {
-        const response = await fetch(`/api/steps/${stepId}/toggle-complete`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            student_id: studentId,
-            is_completed: !isCurrentlyCompleted,
-          }),
-        });
+      if (currentProjectId && Number.isInteger(Number(stepId))) {
+        const studentId = await ensureStudentUser();
+        if (!studentId) return;
 
-        if (response.ok) {
-          const updated = await response.json();
-          toggleBtn.dataset.completed = updated.is_completed ? "true" : "false";
-          toggleBtn.textContent = updated.is_completed ? "[✓ COMPLETED]" : "[MARK OPERATION COMPLETE]";
-        } else {
-          const errPayload = await response.json().catch(() => ({}));
-          alert(errPayload.detail || "Could not update step completion.");
+        try {
+          const response = await fetch(`/api/steps/${stepId}/toggle-complete`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            credentials: "same-origin",
+            body: JSON.stringify({
+              student_id: studentId,
+              is_completed: !isCurrentlyCompleted,
+            }),
+          });
+
+          if (response.ok) {
+            const updated = await response.json();
+            toggleBtn.dataset.completed = updated.is_completed ? "true" : "false";
+            toggleBtn.textContent = updated.is_completed ? "[✓ COMPLETED]" : "[MARK OPERATION COMPLETE]";
+            const matching = (cachedSteps || []).find((s) => String(s.id) === String(stepId));
+            if (matching) matching.is_completed = Boolean(updated.is_completed);
+            renderPlanOverview(currentProject);
+          } else {
+            const errPayload = await response.json().catch(() => ({}));
+            alert(errPayload.detail || "Could not update step completion.");
+          }
+        } catch (err) {
+          alert("Could not update step completion: " + err.message);
         }
-      } catch (err) {
-        alert("Could not update step completion: " + err.message);
+      } else {
+        const nextDone = !isCurrentlyCompleted;
+        toggleBtn.dataset.completed = nextDone ? "true" : "false";
+        toggleBtn.textContent = nextDone ? "[✓ COMPLETED]" : "[MARK OPERATION COMPLETE]";
+        const matching = (cachedSteps || []).find((s) => String(s.id) === String(stepId));
+        if (matching) matching.is_completed = nextDone;
+        renderPlanOverview(currentProject);
       }
       return;
     }

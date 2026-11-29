@@ -74,13 +74,30 @@ def init_db():
 
     # Idempotent migration for existing databases lacking newer columns
     inspector = inspect(engine)
-    if "users" in inspector.get_table_names():
+    table_names = set(inspector.get_table_names())
+    if "users" in table_names:
         user_cols = {col["name"] for col in inspector.get_columns("users")}
         if "password_hash" not in user_cols:
             with engine.begin() as conn:
                 conn.execute(
                     text("ALTER TABLE users ADD COLUMN password_hash VARCHAR(255)")
                 )
+
+    if "projects" in table_names:
+        project_cols = {col["name"] for col in inspector.get_columns("projects")}
+        migrations = []
+        if "plan_summary" not in project_cols:
+            migrations.append("ALTER TABLE projects ADD COLUMN plan_summary TEXT")
+        if "discovery_notes" not in project_cols:
+            migrations.append("ALTER TABLE projects ADD COLUMN discovery_notes TEXT")
+        if "current_step_order" not in project_cols:
+            migrations.append(
+                "ALTER TABLE projects ADD COLUMN current_step_order INTEGER NOT NULL DEFAULT 1"
+            )
+        if migrations:
+            with engine.begin() as conn:
+                for ddl in migrations:
+                    conn.execute(text(ddl))
 
 
 def get_session() -> Generator[Session, None, None]:

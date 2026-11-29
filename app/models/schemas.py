@@ -118,11 +118,55 @@ class ProjectRead(BaseModel):
     title: str
     description: str
     status: ProjectStatusEnum
+    plan_summary: Optional[str] = None
+    discovery_notes: Optional[str] = None
+    current_step_order: int = 1
     created_at: datetime
     steps: list[ProjectStepRead] = []
     bom_items: list[ProjectBOMItemRead] = []
 
     model_config = {"from_attributes": True}
+
+
+class ProjectDiscoverRequest(BaseModel):
+    idea: str
+    student_id: Optional[int] = None
+    project_id: Optional[int] = None
+
+    @field_validator("idea")
+    @classmethod
+    def _idea_non_empty(cls, value: str) -> str:
+        stripped = value.strip()
+        if not stripped:
+            raise ValueError("Project idea must not be blank")
+        return stripped
+
+
+class DiscoveryQuestionRead(BaseModel):
+    question: str
+    category: str
+    placeholder: Optional[str] = None
+
+
+class ProjectDiscoverResponse(BaseModel):
+    project: ProjectRead
+    vision_summary: str
+    questions: list[DiscoveryQuestionRead]
+
+
+class GenerateStepsRequest(BaseModel):
+    discovery_answers: Optional[str] = None
+
+
+class ProjectProgressUpdate(BaseModel):
+    current_step_order: int
+
+    @field_validator("current_step_order")
+    @classmethod
+    def _step_order_positive(cls, value: int) -> int:
+        if value < 1:
+            raise ValueError("current_step_order must be >= 1")
+        return value
 
 
 # ---------------------------------------------------------------------------
@@ -133,6 +177,7 @@ class ProjectRead(BaseModel):
 class ProjectChatRequest(BaseModel):
     message: str
     history: list[dict] = []
+    step_id: Optional[int] = None
 
 
 class ProjectChatResponse(BaseModel):
