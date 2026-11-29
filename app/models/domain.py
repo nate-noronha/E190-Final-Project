@@ -19,6 +19,7 @@ class User(SQLModel, table=True):
     id: Optional[int] = Field(default=None, primary_key=True)
     name: str = Field(min_length=1, max_length=120)
     email: str = Field(unique=True, index=True, max_length=255)
+    password_hash: Optional[str] = Field(default=None, max_length=255)
     role: RoleEnum = Field(default=RoleEnum.STUDENT, index=True)
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 

@@ -412,3 +412,39 @@ def test_phase1_sticky_chatbar_and_highlight_to_ask_elements():
     assert ".highlight-ask-popover" in css
     assert "overflow-y: auto;" in css
     assert "flex-shrink: 0;" in css
+
+
+def test_phase2_auth_modal_and_account_panel_elements():
+    """Assert semantic Phase 2 account panel and <dialog> auth modal exist with zero divs."""
+    content = TEMPLATE_PATH.read_text(encoding="utf-8")
+    collector = StrictTagCollector()
+    collector.feed(content)
+
+    assert "div" not in collector.tags
+    assert "dialog" in collector.tags
+    assert "form" in collector.tags
+
+    for expected_id in (
+        "account-panel",
+        "btn-open-auth",
+        "account-user-label",
+        "btn-logout",
+        "auth-modal",
+        "auth-form",
+        "btn-auth-mode-login",
+        "btn-auth-mode-register",
+        "auth-email-input",
+        "auth-password-input",
+    ):
+        assert expected_id in collector.element_ids
+
+    css_path = TEMPLATE_PATH.parent.parent / "static" / "css" / "style.css"
+    css = css_path.read_text(encoding="utf-8")
+    assert ".auth-dialog" in css
+    assert ".account-panel" in css
+    assert ".stark-dialog" in css
+
+    js_path = TEMPLATE_PATH.parent.parent / "static" / "js" / "app.js"
+    js = js_path.read_text(encoding="utf-8")
+    assert "/api/auth/me" in js
+    assert "/api/projects?mine=true" in js

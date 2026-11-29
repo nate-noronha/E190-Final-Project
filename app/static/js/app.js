@@ -66,6 +66,26 @@
   let cachedSteps = [];
   let chatHistory = [];
   let lastFailedChatPayload = null;
+  let currentUser = null;
+  let authMode = "login";
+
+  // Auth & Account DOM Elements
+  const btnOpenAuth = document.getElementById("btn-open-auth");
+  const accountUserLabel = document.getElementById("account-user-label");
+  const btnLogout = document.getElementById("btn-logout");
+  const authModal = document.getElementById("auth-modal");
+  const authForm = document.getElementById("auth-form");
+  const authModalTitle = document.getElementById("auth-modal-title");
+  const authModalHint = document.getElementById("auth-modal-hint");
+  const btnAuthModeLogin = document.getElementById("btn-auth-mode-login");
+  const btnAuthModeRegister = document.getElementById("btn-auth-mode-register");
+  const authNameGroup = document.getElementById("auth-name-group");
+  const authNameInput = document.getElementById("auth-name-input");
+  const authEmailInput = document.getElementById("auth-email-input");
+  const authPasswordInput = document.getElementById("auth-password-input");
+  const authErrorMsg = document.getElementById("auth-error-msg");
+  const btnAuthCancel = document.getElementById("btn-auth-cancel");
+  const btnAuthSubmit = document.getElementById("btn-auth-submit");
 
   // Curated Preset Projects for Left Sidebar Switching (Zero LLM calls)
   const PRESET_PROJECTS = {
@@ -472,18 +492,11 @@
   });
 
   btnRefreshProjects?.addEventListener("click", async () => {
-    try {
-      const res = await fetch("/api/projects", {
-        headers: { Accept: "application/json" },
-      });
-      if (!res.ok) return;
-      const list = await res.json();
-      if (Array.isArray(list)) {
-        list.forEach((p) => upsertProjectInSidebar(p));
-      }
-    } catch (err) {
-      console.warn("Could not sync projects list:", err);
+    if (!currentUser) {
+      openAuthModal("login", "Sign in to sync your private projects.");
+      return;
     }
+    await syncMyProjects();
   });
 
   /* ==========================================================================
@@ -521,62 +534,256 @@
   });
 
   /* ==========================================================================
-     6. USER MANAGEMENT (STUDENT IDENTITY)
+     6. USER MANAGEMENT & AUTHENTICATION (PRIVATE ACCOUNTS)
      ========================================================================== */
-  async function ensureStudentUser() {
-    if (currentActiveStudentId) return currentActiveStudentId;
-
-    try {
-      const res = await fetch("/api/users?role=student", {
-        headers: { Accept: "application/json" },
-      });
-      if (res.ok) {
-        const users = await res.json();
-        if (Array.isArray(users) && users.length > 0) {
-          currentActiveStudentId = users[0].id;
-          return currentActiveStudentId;
-        }
+  function renderAccountPanel() {
+    if (currentUser) {
+      btnOpenAuth?.setAttribute("hidden", "");
+      if (accountUserLabel) {
+        accountUserLabel.textContent = `Signed in as ${currentUser.name} (${currentUser.email})`;
+        accountUserLabel.removeAttribute("hidden");
       }
-    } catch (e) {
-      // ignore and attempt POST
+      btnLogout?.removeAttribute("hidden");
+    } else {
+      btnOpenAuth?.removeAttribute("hidden");
+      if (accountUserLabel) {
+        accountUserLabel.textContent = "";
+        accountUserLabel.setAttribute("hidden", "");
+      }
+      btnLogout?.setAttribute("hidden", "");
+    }
+  }
+
+  function showAuthError(message) {
+    if (!authErrorMsg) return;
+    authErrorMsg.textContent = message;
+    authErrorMsg.removeAttribute("hidden");
+  }
+
+  function clearAuthError() {
+    if (!authErrorMsg) return;
+    authErrorMsg.textContent = "";
+    authErrorMsg.setAttribute("hidden", "");
+  }
+
+  function setAuthMode(mode) {
+    authMode = mode === "register" ? "register" : "login";
+    clearAuthError();
+
+    if (authMode === "register") {
+      btnAuthModeRegister?.classList.add("active");
+      btnAuthModeRegister?.setAttribute("aria-pressed", "true");
+      btnAuthModeLogin?.classList.remove("active");
+      btnAuthModeLogin?.setAttribute("aria-pressed", "false");
+      authNameGroup?.removeAttribute("hidden");
+      if (authNameInput) authNameInput.required = true;
+      if (authPasswordInput) authPasswordInput.autocomplete = "new-password";
+      if (authModalTitle) authModalTitle.textContent = "Create Your Wally Account";
+      if (btnAuthSubmit) btnAuthSubmit.textContent = "Create Account";
+    } else {
+      btnAuthModeLogin?.classList.add("active");
+      btnAuthModeLogin?.setAttribute("aria-pressed", "true");
+      btnAuthModeRegister?.classList.remove("active");
+      btnAuthModeRegister?.setAttribute("aria-pressed", "false");
+      authNameGroup?.setAttribute("hidden", "");
+      if (authNameInput) {
+        authNameInput.required = false;
+        authNameInput.value = "";
+      }
+      if (authPasswordInput) authPasswordInput.autocomplete = "current-password";
+      if (authModalTitle) authModalTitle.textContent = "Sign In to Wally";
+      if (btnAuthSubmit) btnAuthSubmit.textContent = "Sign In";
+    }
+  }
+
+  function openAuthModal(mode = "login", hintMessage = "") {
+    setAuthMode(mode);
+    if (authModalHint) {
+      authModalHint.textContent = hintMessage || "Keep your build plans and chats private.";
+    }
+    clearAuthError();
+    if (authModal && typeof authModal.showModal === "function") {
+      if (!authModal.open) authModal.showModal();
+    } else {
+      authModal?.setAttribute("open", "");
+    }
+  }
+
+  function closeAuthModal() {
+    if (authModal && typeof authModal.close === "function" && authModal.open) {
+      authModal.close();
+    } else {
+      authModal?.removeAttribute("open");
+    }
+    authForm?.reset();
+    clearAuthError();
+  }
+
+  async function syncMyProjects() {
+    const historyEl =
+      typeof projectsHistoryList !== "undefined"
+        ? projectsHistoryList
+        : document.getElementById("projects-history-list");
+
+    if (!currentUser) {
+      if (historyEl) historyEl.innerHTML = "";
+      return;
     }
 
     try {
-      const createRes = await fetch("/api/users", {
+      const res = await fetch("/api/projects?mine=true", {
+        headers: { Accept: "application/json" },
+        credentials: "same-origin",
+      });
+      if (res.status === 401) {
+        currentUser = null;
+        currentActiveStudentId = null;
+        renderAccountPanel();
+        if (historyEl) historyEl.innerHTML = "";
+        return;
+      }
+      if (!res.ok) return;
+      const list = await res.json();
+      if (historyEl) historyEl.innerHTML = "";
+      if (Array.isArray(list)) {
+        list.forEach((p) => upsertProjectInSidebar(p));
+      }
+    } catch (err) {
+      console.warn("Could not sync private projects:", err);
+    }
+  }
+
+  async function loadCurrentUser() {
+    try {
+      const res = await fetch("/api/auth/me", {
+        headers: { Accept: "application/json" },
+        credentials: "same-origin",
+      });
+      if (!res.ok) {
+        currentUser = null;
+        currentActiveStudentId = null;
+        renderAccountPanel();
+        return;
+      }
+      const status = await res.json();
+      if (status?.authenticated && status.user) {
+        currentUser = status.user;
+        currentActiveStudentId = status.user.id;
+        renderAccountPanel();
+        await syncMyProjects();
+      } else {
+        currentUser = null;
+        currentActiveStudentId = null;
+        renderAccountPanel();
+        const historyEl =
+          typeof projectsHistoryList !== "undefined"
+            ? projectsHistoryList
+            : document.getElementById("projects-history-list");
+        if (historyEl) historyEl.innerHTML = "";
+      }
+    } catch (err) {
+      console.warn("Could not check current user session:", err);
+      renderAccountPanel();
+    }
+  }
+
+  btnOpenAuth?.addEventListener("click", () => openAuthModal("login"));
+  btnAuthCancel?.addEventListener("click", () => closeAuthModal());
+  btnAuthModeLogin?.addEventListener("click", () => setAuthMode("login"));
+  btnAuthModeRegister?.addEventListener("click", () => setAuthMode("register"));
+
+  authForm?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    clearAuthError();
+
+    const email = authEmailInput?.value?.trim() || "";
+    const password = authPasswordInput?.value || "";
+    const name = authNameInput?.value?.trim() || "";
+
+    if (!email || !password) {
+      showAuthError("Please enter both email and password.");
+      return;
+    }
+    if (authMode === "register" && !name) {
+      showAuthError("Please enter your name.");
+      return;
+    }
+
+    const endpoint = authMode === "register" ? "/api/auth/register" : "/api/auth/login";
+    const payload =
+      authMode === "register"
+        ? { name, email, password, role: "student" }
+        : { email, password };
+
+    if (btnAuthSubmit) btnAuthSubmit.disabled = true;
+    try {
+      const res = await fetch(endpoint, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
           Accept: "application/json",
         },
-        body: JSON.stringify({
-          name: "Nathan Noronha",
-          email: "student@hmc.edu",
-          role: "student",
-        }),
+        credentials: "same-origin",
+        body: JSON.stringify(payload),
       });
 
-      if (createRes.ok) {
-        const newUser = await createRes.json();
-        currentActiveStudentId = newUser.id;
-        return currentActiveStudentId;
-      } else if (createRes.status === 409) {
-        const retryRes = await fetch("/api/users?role=student", {
-          headers: { Accept: "application/json" },
-        });
-        if (retryRes.ok) {
-          const list = await retryRes.json();
-          const match = list.find((u) => u.email === "student@hmc.edu") || list[0];
-          if (match) {
-            currentActiveStudentId = match.id;
-            return currentActiveStudentId;
-          }
-        }
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        showAuthError(data?.detail || "Authentication failed. Please check your credentials.");
+        return;
       }
+
+      currentUser = data;
+      currentActiveStudentId = data.id;
+      closeAuthModal();
+      renderAccountPanel();
+      await syncMyProjects();
     } catch (err) {
-      console.warn("Could not create student user:", err);
+      console.error("Authentication request failed:", err);
+      showAuthError("Could not reach the server. Please try again.");
+    } finally {
+      if (btnAuthSubmit) btnAuthSubmit.disabled = false;
+    }
+  });
+
+  btnLogout?.addEventListener("click", async () => {
+    try {
+      await fetch("/api/auth/logout", {
+        method: "POST",
+        credentials: "same-origin",
+      });
+    } catch (err) {
+      console.warn("Logout request failed:", err);
     }
 
-    return currentActiveStudentId;
+    currentUser = null;
+    currentActiveStudentId = null;
+    currentProjectId = null;
+    cachedSteps = [];
+    chatHistory = [];
+    lastFailedChatPayload = null;
+
+    const historyEl =
+      typeof projectsHistoryList !== "undefined"
+        ? projectsHistoryList
+        : document.getElementById("projects-history-list");
+    if (historyEl) historyEl.innerHTML = "";
+    if (stepsList) stepsList.innerHTML = "";
+
+    markActiveProjectInSidebar("data-project-id", "__none__");
+    if (topbarProjectTitle) topbarProjectTitle.textContent = "New Hardware Prototype";
+    if (welcomeHero) welcomeHero.removeAttribute("hidden");
+    renderAccountPanel();
+  });
+
+  async function ensureStudentUser() {
+    if (currentUser && currentUser.id) {
+      currentActiveStudentId = currentUser.id;
+      return currentUser.id;
+    }
+
+    openAuthModal("login", "Sign in or create a free account to save your build plan.");
+    return null;
   }
 
   /* ==========================================================================
@@ -943,6 +1150,7 @@
     if (!currentProjectId) {
       try {
         const studentId = await ensureStudentUser();
+        if (!studentId) return;
         const createRes = await fetch("/api/projects", {
           method: "POST",
           headers: {
@@ -952,7 +1160,7 @@
           body: JSON.stringify({
             title: message.split(/[.:;\n]/)[0].trim().slice(0, 60) || "Hardware Project",
             description: message,
-            student_id: studentId || 1,
+            student_id: studentId,
           }),
         });
         if (createRes.ok) {
@@ -1058,13 +1266,14 @@
       const stepId = toggleBtn.dataset.stepId;
       const isCurrentlyCompleted = toggleBtn.dataset.completed === "true";
       const studentId = await ensureStudentUser();
+      if (!studentId) return;
 
       try {
         const response = await fetch(`/api/steps/${stepId}/toggle-complete`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            student_id: studentId || 1,
+            student_id: studentId,
             is_completed: !isCurrentlyCompleted,
           }),
         });
@@ -1389,5 +1598,6 @@
   document.addEventListener("DOMContentLoaded", () => {
     // STRICT DIRECTIVE: Only invoke static relational / health endpoint
     checkBackendHealth();
+    loadCurrentUser();
   });
 })();

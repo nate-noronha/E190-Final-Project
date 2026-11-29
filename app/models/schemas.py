@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Optional
 
-from pydantic import BaseModel
+from pydantic import BaseModel, field_validator
 
 from app.models.enums import (
     BOMSourceStatusEnum,
@@ -33,6 +33,38 @@ class RoleUpdate(BaseModel):
     role: RoleEnum
 
 
+class AuthRegisterRequest(BaseModel):
+    name: str
+    email: str
+    password: str
+    role: RoleEnum = RoleEnum.STUDENT
+
+    @field_validator("name", "email")
+    @classmethod
+    def _non_empty(cls, value: str) -> str:
+        stripped = value.strip()
+        if not stripped:
+            raise ValueError("Field must not be blank")
+        return stripped
+
+    @field_validator("password")
+    @classmethod
+    def _min_password_length(cls, value: str) -> str:
+        if len(value) < 6:
+            raise ValueError("Password must be at least 6 characters")
+        return value
+
+
+class AuthLoginRequest(BaseModel):
+    email: str
+    password: str
+
+
+class AuthStatusResponse(BaseModel):
+    authenticated: bool
+    user: Optional[UserRead] = None
+
+
 class HealthResponse(BaseModel):
     status: str
     database: str
@@ -47,7 +79,7 @@ class HealthResponse(BaseModel):
 class ProjectCreate(BaseModel):
     title: str
     description: str
-    student_id: int
+    student_id: Optional[int] = None
 
 
 class ProjectStepRead(BaseModel):

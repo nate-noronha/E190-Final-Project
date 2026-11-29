@@ -2,7 +2,7 @@ import os
 from typing import Generator
 
 from dotenv import load_dotenv
-from sqlalchemy import text
+from sqlalchemy import inspect, text
 from sqlalchemy.exc import OperationalError
 from sqlmodel import Session, SQLModel, create_engine
 
@@ -65,11 +65,22 @@ def reset_engine():
 
 
 def init_db():
-    """Create all tables defined in SQLModel.metadata."""
+    """Create all tables defined in SQLModel.metadata and apply idempotent column migrations."""
     # Import models so their table definitions are registered on SQLModel.metadata
     import app.models  # noqa: F401
 
-    SQLModel.metadata.create_all(get_engine())
+    engine = get_engine()
+    SQLModel.metadata.create_all(engine)
+
+    # Idempotent migration for existing databases lacking newer columns
+    inspector = inspect(engine)
+    if "users" in inspector.get_table_names():
+        user_cols = {col["name"] for col in inspector.get_columns("users")}
+        if "password_hash" not in user_cols:
+            with engine.begin() as conn:
+                conn.execute(
+                    text("ALTER TABLE users ADD COLUMN password_hash VARCHAR(255)")
+                )
 
 
 def get_session() -> Generator[Session, None, None]:
