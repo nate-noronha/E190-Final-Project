@@ -395,3 +395,20 @@ def test_high_contrast_progress_elements():
 
     assert "progress" in collector.tags
     assert "chat-progress" in collector.element_ids
+
+
+def test_phase1_sticky_chatbar_and_highlight_to_ask_elements():
+    """Assert Highlight-to-Ask semantic popover exists and CSS locks chatbar dock on scroll."""
+    content = TEMPLATE_PATH.read_text(encoding="utf-8")
+    collector = StrictTagCollector()
+    collector.feed(content)
+
+    assert "div" not in collector.tags
+    assert "highlight-ask-popover" in collector.element_ids
+    assert "btn-highlight-ask" in collector.element_ids
+
+    css_path = TEMPLATE_PATH.parent.parent / "static" / "css" / "style.css"
+    css = css_path.read_text(encoding="utf-8")
+    assert ".highlight-ask-popover" in css
+    assert "overflow-y: auto;" in css
+    assert "flex-shrink: 0;" in css

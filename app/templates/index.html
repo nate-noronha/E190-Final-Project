@@ -8,8 +8,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Righteous&family=Lexend:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/css/style.css?v=8">
-  <script src="/static/js/app.js?v=8" defer></script>
+  <link rel="stylesheet" href="/static/css/style.css?v=9">
+  <script src="/static/js/app.js?v=9" defer></script>
 </head>
 <body class="app-shell">
 
@@ -163,6 +163,13 @@
         <p id="chat-action-status" class="action-status-pill chat-status-pill" role="status" aria-live="polite">Chat ready &bull; Describe your build or ask a question.</p>
       </form>
     </footer>
+
+    <!-- HIGHLIGHT-TO-ASK FLOATING POPOVER (ZERO DIVS) -->
+    <aside id="highlight-ask-popover" class="highlight-ask-popover" role="tooltip" aria-label="Ask Wally about highlighted text" hidden>
+      <button type="button" id="btn-highlight-ask" class="btn-highlight-ask">
+        <span aria-hidden="true">&#10024;</span> Ask Wally
+      </button>
+    </aside>
   </main>
 
   <!-- =================================================================== -->
