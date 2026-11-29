@@ -5,6 +5,7 @@ CRITICAL: LLM calls are NEVER made on GET endpoints or at module import time.
 Only explicit POST requests to /generate-steps and /chat trigger Gemini.
 """
 
+import json
 import logging
 from typing import List, Optional
 
@@ -33,6 +34,9 @@ from app.services.gemini import (
     GeminiNetworkError,
     GeminiService,
     GeminiServiceError,
+    build_fallback_block_diagram,
+    sanitize_external_guides,
+    sanitize_mermaid_diagram,
 )
 
 logger = logging.getLogger(__name__)
@@ -55,8 +59,21 @@ def get_gemini_service() -> GeminiService:
 # ---------------------------------------------------------------------------
 
 
+def _parse_external_guides(raw_json: Optional[str]) -> list[dict]:
+    """Parse stored external_guides_json safely and sanitize entries."""
+    if not raw_json:
+        return []
+    try:
+        parsed = json.loads(raw_json)
+    except (ValueError, TypeError):
+        return []
+    if not isinstance(parsed, list):
+        return []
+    return sanitize_external_guides(parsed)
+
+
 def _load_project_read(project: Project, session: Session) -> ProjectRead:
-    """Load related steps and BOM items and return a ProjectRead DTO."""
+    """Load related steps, BOM items, and external guides into ProjectRead DTO."""
     steps = session.exec(
         select(ProjectStep)
         .where(ProjectStep.project_id == project.id)
@@ -72,6 +89,7 @@ def _load_project_read(project: Project, session: Session) -> ProjectRead:
             **project.model_dump(),
             "steps": [s.model_dump() for s in steps],
             "bom_items": [b.model_dump() for b in bom_items],
+            "external_guides": _parse_external_guides(project.external_guides_json),
         }
     )
 
@@ -323,8 +341,15 @@ def generate_steps(
         )
         session.add(bom)
 
-    # Save plan summary, reset active build cursor to step 1, and commit
+    diagram = sanitize_mermaid_diagram(getattr(plan, "block_diagram_mermaid", None))
+    if diagram is None and plan.steps:
+        diagram = build_fallback_block_diagram(project.title, plan.steps)
+    guides = sanitize_external_guides(getattr(plan, "external_guides", None) or [])
+
+    # Save plan summary, diagram, external guides, reset active build cursor to step 1, and commit
     project.plan_summary = plan.summary
+    project.block_diagram_mermaid = diagram
+    project.external_guides_json = json.dumps(guides) if guides else None
     project.current_step_order = 1
     project.status = ProjectStatusEnum.IN_PROGRESS
     session.add(project)

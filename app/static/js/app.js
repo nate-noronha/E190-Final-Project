@@ -119,6 +119,23 @@
   const btnAskAboutStep = document.getElementById("btn-ask-about-step");
   const btnCompleteNextStep = document.getElementById("btn-complete-next-step");
 
+  // Phase 4 Block Diagram & External Reference Guides DOM Elements
+  const projectBlockDiagram = document.getElementById("project-block-diagram");
+  const btnToggleDiagramSource = document.getElementById("btn-toggle-diagram-source");
+  const blockDiagramCanvas = document.getElementById("block-diagram-canvas");
+  const blockDiagramSourceWrap = document.getElementById("block-diagram-source-wrap");
+  const blockDiagramSource = document.getElementById("block-diagram-source");
+  const blockDiagramCaption = document.getElementById("block-diagram-caption");
+  const planGuidesSection = document.getElementById("plan-guides-section");
+  const planGuidesCountBadge = document.getElementById("plan-guides-count-badge");
+  const planGuidesList = document.getElementById("plan-guides-list");
+  const drawerGuidesCountBadge = document.getElementById("drawer-guides-count-badge");
+  const drawerGuidesList = document.getElementById("drawer-guides-list");
+
+  let mermaidLoaderPromise = null;
+  let diagramRenderCounter = 0;
+  let lastRenderedDiagramCode = "";
+
   // Auth & Account DOM Elements
   const btnOpenAuth = document.getElementById("btn-open-auth");
   const accountUserLabel = document.getElementById("account-user-label");
@@ -207,6 +224,22 @@
       ],
       assistantWelcome:
         "Loaded Dual-Axis Solar Tracker Gimbal Assembly. Ask any question below or open Subsystems & Shop Tools in the top-right.",
+      block_diagram_mermaid:
+        'flowchart LR\n  LDR["Optical Sensors"] --> MCU["Controller & AS5600"]\n  MCU --> DRV["Dual TMC2209 Drivers"]\n  DRV --> MOT["NEMA 17 Gimbal"]\n  MECH["6061-T6 Yoke & Bearings"] --> MOT',
+      external_guides: [
+        {
+          title: "Adafruit TMC2209 Stepper Wiring & Current Tuning",
+          source: "Adafruit Learn",
+          url: "https://learn.adafruit.com/",
+          why_helpful: "Reference for quiet stepper microstepping and Vref tuning.",
+        },
+        {
+          title: "SparkFun Rotary & Magnetic Encoder Tutorials",
+          source: "SparkFun Learn",
+          url: "https://learn.sparkfun.com/",
+          why_helpful: "Explains I2C magnetic encoder calibration for dual-axis gimbals.",
+        },
+      ],
     },
     "pendulum-cart": {
       title: "Inverted Pendulum Linear Cart",
@@ -262,6 +295,22 @@
       ],
       assistantWelcome:
         "Loaded Inverted Pendulum Linear Cart. Review the 303 Stainless Lathe turning step or ask about LQR control loop timing and belt tensioning.",
+      block_diagram_mermaid:
+        'flowchart LR\n  ENC["AS5600 Angle Sensor"] --> ESP["ESP32-S3 LQR Loop (1 kHz)"]\n  ESP --> TMC["TMC2209 Belt Drive"]\n  TMC --> CART["Linear Cart & Stainless Shaft"]',
+      external_guides: [
+        {
+          title: "ESP-IDF High-Resolution Timer & Motor Control Docs",
+          source: "Espressif Docs",
+          url: "https://docs.espressif.com/projects/esp-idf/",
+          why_helpful: "Covers 1 kHz deterministic control loop timers and MCPWM on ESP32-S3.",
+        },
+        {
+          title: "Hackaday Control Systems & Pendulum Builds",
+          source: "Hackaday",
+          url: "https://hackaday.io/projects",
+          why_helpful: "Real mechanical belt-tensioner and linear bearing mounting examples.",
+        },
+      ],
     },
     "auv-hull": {
       title: "Autonomous AUV Pressure Hull",
@@ -317,6 +366,22 @@
       ],
       assistantWelcome:
         "Loaded Autonomous AUV Pressure Hull.",
+      block_diagram_mermaid:
+        'flowchart TD\n  TRAY["Laser-Cut Acrylic Tray"] --> HULL["Cast Acrylic Pressure Tube"]\n  CAP["Lathe O-Ring Aluminum Endcaps"] --> HULL\n  HULL --> TEST["-10 psi Vacuum Seal Test"]',
+      external_guides: [
+        {
+          title: "BlueRobotics Watertight Enclosure & O-Ring Design Guides",
+          source: "BlueRobotics Learn",
+          url: "https://bluerobotics.com/learn/",
+          why_helpful: "Standard tolerances for radial AS568 O-ring glands and vacuum testing.",
+        },
+        {
+          title: "Instructables Acrylic Laser Fabrication Guides",
+          source: "Instructables",
+          url: "https://www.instructables.com/workshop/",
+          why_helpful: "Tips for acrylic kerf compensation and cracking prevention.",
+        },
+      ],
     },
   };
 
@@ -458,6 +523,8 @@
       plan_summary: preset.description,
       steps: preset.steps,
       bom_items: preset.bom_items,
+      block_diagram_mermaid: preset.block_diagram_mermaid || null,
+      external_guides: preset.external_guides || [],
       current_step_order: 1,
     };
     currentStepOrder = 1;
@@ -571,9 +638,14 @@
     currentStepOrder = 1;
     discoveryChatAnswers = [];
     chatHistory = [];
+    lastRenderedDiagramCode = "";
     if (stepsList) stepsList.innerHTML = "";
     if (discoveryQuestionsList) discoveryQuestionsList.innerHTML = "";
     if (discoveryExtraNotes) discoveryExtraNotes.value = "";
+    if (blockDiagramCanvas) blockDiagramCanvas.innerHTML = "";
+    projectBlockDiagram?.setAttribute("hidden", "");
+    planGuidesSection?.setAttribute("hidden", "");
+    renderExternalGuides([]);
     markActiveProjectInSidebar("data-project-id", "__none__");
     if (topbarProjectTitle) topbarProjectTitle.textContent = "New Hardware Prototype";
     setWorkspaceStage("welcome");
@@ -857,6 +929,7 @@
     cachedSteps = [];
     chatHistory = [];
     lastFailedChatPayload = null;
+    lastRenderedDiagramCode = "";
 
     const historyEl =
       typeof projectsHistoryList !== "undefined"
@@ -866,6 +939,10 @@
     if (stepsList) stepsList.innerHTML = "";
     if (discoveryQuestionsList) discoveryQuestionsList.innerHTML = "";
     if (discoveryExtraNotes) discoveryExtraNotes.value = "";
+    if (blockDiagramCanvas) blockDiagramCanvas.innerHTML = "";
+    projectBlockDiagram?.setAttribute("hidden", "");
+    planGuidesSection?.setAttribute("hidden", "");
+    renderExternalGuides([]);
 
     markActiveProjectInSidebar("data-project-id", "__none__");
     if (topbarProjectTitle) topbarProjectTitle.textContent = "New Hardware Prototype";
@@ -1251,7 +1328,194 @@
             : "Start Step-by-Step Build →";
       }
     }
+
+    renderBlockDiagram(project);
+    renderExternalGuides(project.external_guides || []);
   }
+
+  /* ==========================================================================
+     10C. PHASE 4: BLOCK DIAGRAM (MERMAID) & EXTERNAL REFERENCE GUIDES
+     ========================================================================== */
+  async function loadMermaidLibrary() {
+    if (typeof window === "undefined") return null;
+    if (!mermaidLoaderPromise) {
+      mermaidLoaderPromise = import(
+        "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs"
+      )
+        .then((mod) => {
+          const lib = mod?.default || mod;
+          if (!lib || typeof lib.render !== "function") return null;
+          lib.initialize({
+            startOnLoad: false,
+            securityLevel: "strict",
+            theme: "base",
+            themeVariables: {
+              background: "#151212",
+              primaryColor: "#231E1F",
+              primaryTextColor: "#FFFFFF",
+              primaryBorderColor: "#EE9D22",
+              lineColor: "#EE9D22",
+              secondaryColor: "#322B2B",
+              tertiaryColor: "#1D1C16",
+              fontFamily: "Inter, system-ui, sans-serif",
+            },
+          });
+          return lib;
+        })
+        .catch(() => null);
+    }
+    return mermaidLoaderPromise;
+  }
+
+  function synthesizeClientFlowchart(project) {
+    const steps = Array.isArray(project?.steps) ? project.steps : cachedSteps;
+    if (!Array.isArray(steps) || steps.length === 0) return "";
+    const lines = ["flowchart LR"];
+    const nodeIds = [];
+    steps.slice(0, 12).forEach((step, idx) => {
+      const sub = String(step.subsystem || "STEP").toUpperCase();
+      const rawTitle = String(step.title || `Step ${idx + 1}`)
+        .replace(/"/g, "'")
+        .replace(/[\[\]<>]/g, " ")
+        .replace(/\s+/g, " ")
+        .trim();
+      const shortTitle = rawTitle.length > 48 ? `${rawTitle.slice(0, 45)}...` : rawTitle;
+      const nodeId = `S${idx + 1}`;
+      nodeIds.push(nodeId);
+      lines.push(`  ${nodeId}["${sub}: ${shortTitle}"]`);
+    });
+    for (let i = 0; i < nodeIds.length - 1; i++) {
+      lines.push(`  ${nodeIds[i]} --> ${nodeIds[i + 1]}`);
+    }
+    return lines.join("\n");
+  }
+
+  function setDiagramSourceExpanded(expanded) {
+    if (blockDiagramSourceWrap) {
+      if (expanded) blockDiagramSourceWrap.removeAttribute("hidden");
+      else blockDiagramSourceWrap.setAttribute("hidden", "");
+    }
+    if (btnToggleDiagramSource) {
+      btnToggleDiagramSource.setAttribute("aria-expanded", expanded ? "true" : "false");
+      btnToggleDiagramSource.textContent = expanded ? "Hide Mermaid Code" : "View Mermaid Code";
+    }
+  }
+
+  async function renderBlockDiagram(project) {
+    if (!projectBlockDiagram) return;
+    const code = (project?.block_diagram_mermaid || "").trim() || synthesizeClientFlowchart(project);
+
+    if (!code) {
+      lastRenderedDiagramCode = "";
+      if (blockDiagramCanvas) blockDiagramCanvas.innerHTML = "";
+      projectBlockDiagram.setAttribute("hidden", "");
+      return;
+    }
+
+    projectBlockDiagram.removeAttribute("hidden");
+    if (blockDiagramSource) blockDiagramSource.textContent = code;
+
+    if (
+      code === lastRenderedDiagramCode &&
+      blockDiagramCanvas &&
+      blockDiagramCanvas.querySelector("svg")
+    ) {
+      return;
+    }
+
+    lastRenderedDiagramCode = code;
+    setDiagramSourceExpanded(false);
+    if (blockDiagramCanvas) {
+      blockDiagramCanvas.innerHTML = `<p class="block-diagram-caption">Rendering system architecture diagram...</p>`;
+    }
+
+    const mermaid = await loadMermaidLibrary();
+    if (code !== lastRenderedDiagramCode) return;
+
+    if (!mermaid) {
+      if (blockDiagramCanvas) {
+        blockDiagramCanvas.innerHTML = `<p class="block-diagram-caption">Visual diagram renderer unavailable — showing Mermaid architecture source below.</p>`;
+      }
+      if (blockDiagramCaption) {
+        blockDiagramCaption.textContent = "Mermaid source fallback (offline renderer unavailable).";
+      }
+      setDiagramSourceExpanded(true);
+      return;
+    }
+
+    try {
+      const renderId = `wally-diagram-${++diagramRenderCounter}`;
+      const rendered = await mermaid.render(renderId, code);
+      if (code !== lastRenderedDiagramCode) return;
+      if (blockDiagramCanvas && rendered?.svg) {
+        blockDiagramCanvas.innerHTML = rendered.svg;
+      }
+      if (blockDiagramCaption) {
+        blockDiagramCaption.textContent =
+          "High-level visual overview of subsystems, interfaces, and build sequence.";
+      }
+    } catch (err) {
+      console.warn("Mermaid diagram render failed cleanly; showing source fallback:", err);
+      if (blockDiagramCanvas) {
+        blockDiagramCanvas.innerHTML = `<p class="block-diagram-caption">Showing Mermaid flowchart source below.</p>`;
+      }
+      setDiagramSourceExpanded(true);
+    }
+  }
+
+  function buildGuideCardsHtml(guides) {
+    return guides
+      .map((g) => {
+        const title = escapeHtml(g.title || "Reference Guide");
+        const source = escapeHtml(g.source || "Reference");
+        const url = escapeHtml(g.url);
+        const why = (g.why_helpful || "").trim();
+        return `
+          <li class="guide-card-item">
+            <article class="guide-card">
+              <span class="guide-source-badge">${source}</span>
+              <a class="guide-title-link" href="${url}" target="_blank" rel="noopener noreferrer">
+                ${title} &#8599;
+              </a>
+              ${why ? `<p class="guide-why">${escapeHtml(why)}</p>` : ""}
+            </article>
+          </li>
+        `;
+      })
+      .join("");
+  }
+
+  function renderExternalGuides(guides) {
+    const valid = (Array.isArray(guides) ? guides : []).filter(
+      (g) => g && g.title && typeof g.url === "string" && /^https?:\/\//i.test(g.url.trim())
+    );
+    const badgeLabel = `${valid.length} GUIDE${valid.length === 1 ? "" : "S"}`;
+
+    if (planGuidesCountBadge) planGuidesCountBadge.textContent = badgeLabel;
+    if (planGuidesList) {
+      planGuidesList.innerHTML = valid.length > 0 ? buildGuideCardsHtml(valid) : "";
+    }
+    if (planGuidesSection) {
+      if (valid.length > 0) {
+        planGuidesSection.removeAttribute("hidden");
+      } else {
+        planGuidesSection.setAttribute("hidden", "");
+      }
+    }
+
+    if (drawerGuidesCountBadge) drawerGuidesCountBadge.textContent = badgeLabel;
+    if (drawerGuidesList) {
+      drawerGuidesList.innerHTML =
+        valid.length > 0
+          ? buildGuideCardsHtml(valid)
+          : `<li class="guide-empty-item">Generate or load a project plan to inspect external reference guides and similar builds.</li>`;
+    }
+  }
+
+  btnToggleDiagramSource?.addEventListener("click", () => {
+    const isHidden = blockDiagramSourceWrap?.hasAttribute("hidden");
+    setDiagramSourceExpanded(Boolean(isHidden));
+  });
 
   async function persistCurrentStepOrder(newOrder) {
     if (!currentProjectId) return;

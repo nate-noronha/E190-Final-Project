@@ -496,3 +496,41 @@ def test_phase3_discovery_plan_and_build_mode_elements():
     assert "/api/projects/discover" in js
     assert "/progress" in js
     assert "step_id" in js
+
+
+def test_phase4_block_diagram_and_external_guides_elements():
+    """Assert semantic Phase 4 block diagram <figure> and external guides exist with zero divs."""
+    content = TEMPLATE_PATH.read_text(encoding="utf-8")
+    collector = StrictTagCollector()
+    collector.feed(content)
+
+    assert "div" not in collector.tags
+    for expected_tag in ("figure", "figcaption", "pre", "code"):
+        assert expected_tag in collector.tags
+
+    for expected_id in (
+        "project-block-diagram",
+        "btn-toggle-diagram-source",
+        "block-diagram-canvas",
+        "block-diagram-source",
+        "plan-guides-section",
+        "plan-guides-list",
+        "drawer-guides-section",
+        "drawer-guides-list",
+    ):
+        assert expected_id in collector.element_ids
+
+    css = CSS_PATH.read_text(encoding="utf-8")
+    for expected_css in (
+        ".block-diagram-card",
+        ".block-diagram-canvas",
+        ".external-guides-card",
+        ".guide-card",
+    ):
+        assert expected_css in css
+
+    js = JS_PATH.read_text(encoding="utf-8")
+    assert "block_diagram_mermaid" in js
+    assert "external_guides" in js
+    assert "mermaid" in js
+    assert 'securityLevel: "strict"' in js

@@ -35,6 +35,8 @@ class Project(SQLModel, table=True):
     plan_summary: Optional[str] = Field(default=None)
     discovery_notes: Optional[str] = Field(default=None)
     current_step_order: int = Field(default=1, ge=1)
+    block_diagram_mermaid: Optional[str] = Field(default=None)
+    external_guides_json: Optional[str] = Field(default=None)
     # Future hook for classmate's CAD tool integration
     cad_reference_url: Optional[str] = Field(default=None, max_length=500)
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
