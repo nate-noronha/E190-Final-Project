@@ -1281,6 +1281,109 @@
   });
 
   /* ==========================================================================
+     15B. HIGHLIGHT-TO-ASK FLOATING POPOVER (CHATGPT-STYLE QUOTING)
+     ========================================================================== */
+  const centerResponseFrame = document.getElementById("center-response-frame");
+  const highlightPopover = document.getElementById("highlight-ask-popover");
+  const btnHighlightAsk = document.getElementById("btn-highlight-ask");
+  let activeHighlightText = "";
+
+  function hideHighlightPopover() {
+    if (highlightPopover) {
+      highlightPopover.hidden = true;
+    }
+    activeHighlightText = "";
+  }
+
+  function updateHighlightPopover() {
+    if (!highlightPopover || !centerResponseFrame) return;
+    const sel = window.getSelection();
+    if (!sel || sel.isCollapsed || sel.rangeCount === 0) {
+      hideHighlightPopover();
+      return;
+    }
+
+    const rawText = sel.toString().replace(/\s+/g, " ").trim();
+    if (rawText.length < 3) {
+      hideHighlightPopover();
+      return;
+    }
+
+    const range = sel.getRangeAt(0);
+    const common = range.commonAncestorContainer;
+    const ancestorEl = common.nodeType === Node.ELEMENT_NODE ? common : common.parentElement;
+    if (!ancestorEl || !centerResponseFrame.contains(ancestorEl)) {
+      hideHighlightPopover();
+      return;
+    }
+    if (ancestorEl.closest("input, textarea, button")) {
+      hideHighlightPopover();
+      return;
+    }
+
+    const rect = range.getBoundingClientRect();
+    if (!rect || (rect.width === 0 && rect.height === 0)) {
+      hideHighlightPopover();
+      return;
+    }
+
+    activeHighlightText = rawText.length > 260 ? rawText.slice(0, 257) + "..." : rawText;
+    highlightPopover.hidden = false;
+
+    const popWidth = highlightPopover.offsetWidth || 120;
+    const popHeight = highlightPopover.offsetHeight || 38;
+    const left = Math.min(
+      Math.max(12, rect.left + rect.width / 2 - popWidth / 2),
+      window.innerWidth - popWidth - 12
+    );
+    const top = Math.max(12, rect.top - popHeight - 8);
+
+    highlightPopover.style.left = `${left}px`;
+    highlightPopover.style.top = `${top}px`;
+  }
+
+  centerResponseFrame?.addEventListener("mouseup", () => {
+    window.setTimeout(updateHighlightPopover, 10);
+  });
+  centerResponseFrame?.addEventListener("touchend", () => {
+    window.setTimeout(updateHighlightPopover, 40);
+  });
+  centerResponseFrame?.addEventListener("keyup", updateHighlightPopover);
+  centerResponseFrame?.addEventListener("scroll", hideHighlightPopover, { passive: true });
+
+  document.addEventListener("mousedown", (e) => {
+    if (highlightPopover && !highlightPopover.hidden && !highlightPopover.contains(e.target)) {
+      hideHighlightPopover();
+    }
+  });
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && highlightPopover && !highlightPopover.hidden) {
+      hideHighlightPopover();
+    }
+  });
+
+  btnHighlightAsk?.addEventListener("click", (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!activeHighlightText || !chatInput) return;
+
+    const quotePrefix = `Regarding: "${activeHighlightText}"\n\n`;
+    const existing = chatInput.value.trim();
+    chatInput.value = existing ? `${quotePrefix}${existing}` : quotePrefix;
+    chatInput.style.height = "auto";
+    chatInput.style.height = `${Math.min(chatInput.scrollHeight, 140)}px`;
+    chatInput.focus();
+    chatInput.setSelectionRange(chatInput.value.length, chatInput.value.length);
+
+    window.getSelection()?.removeAllRanges();
+    hideHighlightPopover();
+    if (chatActionStatus) {
+      chatActionStatus.textContent = "Quoted selection — type your question and press Send.";
+    }
+  });
+
+  /* ==========================================================================
      16. DOMContentLoaded INITIALIZATION (ZERO LLM CALLS)
      ========================================================================== */
   document.addEventListener("DOMContentLoaded", () => {

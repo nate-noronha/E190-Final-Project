@@ -212,3 +212,56 @@ This document records architectural decisions, test verification results, user i
 
 
 
+
+---
+
+## 2026-11-10 to 2026-11-17: Dual-Project Architecture (`Architect-MCP`) & Multi-University Validation
+
+- **Architectural Realization**:
+  - Following prototype presentation feedback, we realized the core makerspace knowledge layer (safety SOPs, machine certifications, live stockrooms, and token-budgeted context assembly) shouldn't be trapped inside one web portal.
+  - We spun out a companion repository, **`Architect-MCP`** (`nate-noronha/Architect-MCP`), as a portable Model Context Protocol (MCP) server while renaming the Harvey Mudd web portal **"Wally"**.
+- **Milestones Completed in `Architect-MCP` (Slices 1–8)**:
+  - Built 5 modular context buckets (`safety`, `certifications`, `machines`, `inventory`, `workflows`) with a deterministic safety-first token budget packer, FastMCP/`MCPServer` (`stdio` + Streamable HTTP/SSE + `/health`), durable SQLModel persistence, optional companion DB bridge to Wally, Admin CLI (`validate-pack`, `ingest-csv`, `inspect-harness`, `init-pack`, `print-config`), audit telemetry, and GitHub Actions CI.
+  - Proved zero-code campus portability by onboarding **UC Berkeley's Jacobs Hall (`ucb-jacobs-hall`)** directly from `jacobsinstitute.berkeley.edu` and 250 real items fetched from `store.jacobshall.org/products.json` (`45/45` tests passing).
+
+---
+
+## 2026-11-15 to 2026-11-16: Live Railway Deployment, Debugging & Mobile-First Overhaul
+
+- **Live Deployment (`https://e190-final-project-production.up.railway.app`)**:
+  - Deployed **Wally** (`E190-Final-Project`) to Railway with managed PostgreSQL (`#9`).
+  - **Root Causes Diagnosed & Fixed Live**:
+    1. Updated `DATABASE_URL` from local `localhost:5432` to Railway's `${{Postgres.DATABASE_URL}}` reference, bringing `/health` to `200 OK` (`database: connected`).
+    2. Fixed a `400 INVALID_ARGUMENT` Gemini API error (`Developer instruction is not enabled for api version v1`) by configuring `genai.Client(..., http_options=types.HttpOptions(api_version="v1beta"))` in `app/services/gemini.py` (`1454c23`).
+    3. Added cache-busting query versions on static CSS/JS assets so browsers immediately pick up fresh deploys.
+- **Mobile Responsiveness Overhaul (`8e001db`, `b9e86f1`)**:
+  - Audited live 390px phone viewport via headless Chrome and fixed horizontal clipping caused by `<fieldset>` and `<textarea>` default `min-width: min-content`.
+  - Converted both sidebars into full-height slide-over drawers on screens `< 960px`, collapsed the left Projects sidebar by default on mobile, and set `font-size: 16px` on inputs to prevent iOS Safari auto-zoom.
+- **Design Review Brief**:
+  - Generated a 1-page Design Review Brief PDF (`Wally_Design_Review_Brief.pdf`) with a scannable QR code and live screenshot for peer review.
+
+---
+
+## 2026-11-18 to 2026-11-28: Design Review Reflections & Simplification (`#10`, `#11`)
+
+- **What We Learned From Testing & Design Review**:
+  1. **Too much upfront UI chrome:** Separate "Project Brief" toggles and multi-form flows slowed students down. In **PR #10 (`dd53f12`)**, we simplified Wally into a single landing page with a chat-only entry flow and cleaner readable plan rendering.
+  2. **Steward sign-off friction:** After reviewing how students actually prototype, forcing an artificial in-app Steward Sign-Off lock before students could mark steps complete added friction instead of value. In **PR #11 (`dd755d0`)**, we removed the Steward Sign-Off workflow so students can freely check off steps while keeping safety reminders clear (`87/87` tests passing).
+  3. **Next-generation product realizations (Wally v2 Roadmap)**:
+     - Students need an **interactive discovery interview** first (Wally asks clarifying questions about constraints before generating a plan), followed by a **Plan Overview mode** (with a visual **Block Diagram** + **external reference guides**) and a focused **Step-by-Step Build Mode** (`Next Step` button + per-step Q&A).
+     - Students want **ChatGPT-style polish**: an always-visible chat bar when scrolling up, **Highlight-to-Ask** quoting, and **forkable chat paths** (e.g., branching an Electrical question thread vs. a Mechanical thread from the same step).
+     - Clicking **Sync** currently exposes projects across all users &rarr; need **private user accounts/login** and **group project collaboration** (teammate section ownership + motivational progress bar).
+     - Hardware guidance should pull **live HMC Makerspace (`https://make.hmc.edu/`) & Machine Shop (`https://sites.google.com/g.hmc.edu/hmc-machine-shop/home`)** stock/machines and **DigiKey API** pricing, availability, and datasheet pinouts for external parts.
+
+---
+
+## 2026-11-28: Wally v2 — Phase 1 (Always-Anchored Chat Bar & Highlight-to-Ask)
+
+- **Branch**: `feat/phase-1-sticky-chat-highlight-ask`
+- **Deliverables Implemented**:
+  - **Fixed disappearing chat bar on scroll (`app/static/css/style.css`)**: Locked `.center-workspace` to `height: 100dvh; overflow: hidden;` and made `.center-response-frame` the sole independently scrollable flex child (`flex: 1; min-height: 0; overflow-y: auto;`) so `.workspace-topbar` and `.chatbar-dock` stay permanently anchored regardless of scroll position.
+  - **Highlight-to-Ask (`app/templates/index.html`, `app/static/js/app.js`, `app/static/css/style.css`)**: Added a zero-`<div>` floating semantic popover (`<aside id="highlight-ask-popover">`) that appears above highlighted text inside steps or assistant replies and quotes the selection directly into `#chat-input` on click.
+  - Bumped static asset cache tags to `?v=9`.
+- **Verification**:
+  - Added `test_phase1_sticky_chatbar_and_highlight_to_ask_elements` in `tests/frontend/test_slice3_ui.py`.
+  - Full test suite: **88/88 passed in 2.08s** (including zero `<div>` tags in HTML/JS and zero page-load LLM calls).
