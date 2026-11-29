@@ -32,6 +32,9 @@ class Project(SQLModel, table=True):
     title: str = Field(min_length=1, max_length=200)
     description: str
     status: ProjectStatusEnum = Field(default=ProjectStatusEnum.DRAFT, index=True)
+    plan_summary: Optional[str] = Field(default=None)
+    discovery_notes: Optional[str] = Field(default=None)
+    current_step_order: int = Field(default=1, ge=1)
     # Future hook for classmate's CAD tool integration
     cad_reference_url: Optional[str] = Field(default=None, max_length=500)
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))

@@ -287,3 +287,21 @@ This document records architectural decisions, test verification results, user i
 - **Verification**:
   - Added 4 backend tests in `tests/backend/test_auth.py` (registration/cookie/duplicate `409`, login/logout/`/api/auth/me`/`401`, cross-user privacy isolation + `403`/`401`, and idempotent SQLite `init_db()` migration) plus `test_phase2_auth_modal_and_account_panel_elements` in `tests/frontend/test_slice3_ui.py`.
   - Verified JavaScript syntax (`node --check app/static/js/app.js`) and full test suite: **93/93 passed in 2.78s**.
+
+---
+
+## 2026-11-28: Wally v2 — Phase 3 (Discovery Interview, Plan Overview & Step-by-Step Build Mode)
+
+- **Branch**: `feat/phase-3-discovery-plan-build-modes`
+- **Deliverables Implemented**:
+  - **Persistence & Migrations (`app/models/domain.py`, `app/database.py`, `app/models/schemas.py`, `tests/conftest.py`)**:
+    - Added `plan_summary`, `discovery_notes`, and `current_step_order` fields to `Project` and `ProjectRead`, plus idempotent `init_db()` `ALTER TABLE projects ADD COLUMN ...` migrations for live Postgres and test DB setup (`clean_tables` calls `init_db()`).
+  - **3-Stage Backend Flow (`app/services/gemini.py`, `app/routers/projects.py`)**:
+    - Stage 1 (**Discovery Interview**): added `GeminiDiscoveryOutput`, `GeminiService.generate_discovery_questions()`, and `POST /api/projects/discover` to create/update a `DRAFT` project and ask 3–5 targeted clarifying questions about constraints, budget, timeline, and HMC shop tooling before generating a plan.
+    - Stage 2 (**Plan Overview**): updated `POST /api/projects/{id}/generate-steps` to accept optional `{discovery_answers}`, persist `discovery_notes` + `plan_summary`, reset `current_step_order = 1`, and request 5–10 granular sequential build steps.
+    - Stage 3 (**Step-by-Step Build Mode**): added `PATCH /api/projects/{id}/progress` with ownership and bounds validation, and updated `POST /api/projects/{id}/chat` + `GeminiService.project_chat(..., active_step=...)` to focus answers on the student's active step (`step_id`).
+  - **Semantic Frontend Stage Machine (`app/templates/index.html`, `app/static/css/style.css`, `app/static/js/app.js`)**:
+    - Added `#workspace-mode-nav` (`Plan Overview` | `Step-by-Step Build`), `#discovery-stage`, `#plan-overview-section`, `#manufacturing-flow-section` (with `"Build This Step →"` buttons), and `#build-mode-section` (`<progress>` tracker, single active step reader, informational safety callout without Steward locks, and `Previous` / `Ask About This Step` / `Complete & Next Step` controls) with zero `<div>` tags and `?v=11` asset versioning.
+- **Verification**:
+  - Added 9 backend tests in `tests/backend/test_phase3_workflow.py` (discovery parsing/errors, step-scoped chat prompt context, `/discover` draft creation & cross-user `403`, clarified `discovery_notes` durability across `reset_engine()`, `/progress` validation/persistence, `step_id` forwarding, and idempotent `projects` migration) plus `test_phase3_discovery_plan_and_build_mode_elements` in `tests/frontend/test_slice3_ui.py`.
+  - Verified JavaScript syntax (`node --check app/static/js/app.js`) and full test suite: **103/103 passed in 3.57s**.

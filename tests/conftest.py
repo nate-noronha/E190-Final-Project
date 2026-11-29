@@ -11,10 +11,10 @@ import os
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlmodel import Session, SQLModel
+from sqlmodel import Session
 
 import app.models  # noqa: F401 — registers all table metadata
-from app.database import get_engine, get_session, reset_engine
+from app.database import get_engine, get_session, init_db, reset_engine
 from app.main import app
 
 TEST_DB_URL = os.getenv(
@@ -37,10 +37,10 @@ def clean_tables():
     Truncate all application tables before each test so tests are fully isolated.
     Does NOT drop the database or other unrelated tables.
     """
-    # Ensure the engine is fresh and tables exist
+    # Ensure the engine is fresh and tables + idempotent migrations exist
     reset_engine()
     engine = get_engine()
-    SQLModel.metadata.create_all(engine)
+    init_db()
 
     yield
 

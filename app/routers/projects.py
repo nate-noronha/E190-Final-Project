@@ -8,7 +8,7 @@ Only explicit POST requests to /generate-steps and /chat trigger Gemini.
 import logging
 from typing import List, Optional
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Body, Depends, HTTPException
 from fastapi.responses import JSONResponse
 from sqlmodel import Session, select
 
@@ -16,10 +16,15 @@ from app.database import get_session
 from app.models.domain import Project, ProjectBOMItem, ProjectStep, User
 from app.models.enums import ProjectStatusEnum
 from app.models.schemas import (
+    DiscoveryQuestionRead,
     ErrorResponse,
+    GenerateStepsRequest,
     ProjectChatRequest,
     ProjectChatResponse,
     ProjectCreate,
+    ProjectDiscoverRequest,
+    ProjectDiscoverResponse,
+    ProjectProgressUpdate,
     ProjectRead,
 )
 from app.services.auth import get_optional_current_user
@@ -88,6 +93,47 @@ def _get_authorized_project(
     return project
 
 
+def _gemini_error_response(exc: GeminiServiceError, action_label: str) -> JSONResponse:
+    """Map GeminiServiceError subclasses to honest structured HTTP responses."""
+    if isinstance(exc, GeminiConfigurationError):
+        logger.warning("Gemini not configured (%s): %s", action_label, exc)
+        return JSONResponse(
+            status_code=503,
+            content=ErrorResponse(
+                error="GEMINI_NOT_CONFIGURED",
+                message="Google Gemini API key is not configured on this server.",
+                retryable=False,
+            ).model_dump(),
+        )
+    if isinstance(exc, GeminiNetworkError):
+        logger.warning("Gemini network timeout (%s): %s", action_label, exc)
+        return JSONResponse(
+            status_code=504,
+            content=ErrorResponse(
+                error="GEMINI_NETWORK_TIMEOUT",
+                message="Network timeout contacting Google Gemini API. Please retry.",
+                retryable=True,
+            ).model_dump(),
+        )
+    logger.error("Gemini service error (%s): %s", action_label, exc)
+    return JSONResponse(
+        status_code=502,
+        content=ErrorResponse(
+            error="GEMINI_UPSTREAM_ERROR",
+            message=f"Upstream error from Google Gemini API: {exc}",
+            retryable=False,
+        ).model_dump(),
+    )
+
+
+def _compose_effective_description(project: Project) -> str:
+    """Combine initial project description with clarified discovery notes if present."""
+    notes = (project.discovery_notes or "").strip()
+    if notes:
+        return f"{project.description}\n\nClarified Requirements & Constraints:\n{notes}"
+    return project.description
+
+
 # ---------------------------------------------------------------------------
 # Endpoints
 # ---------------------------------------------------------------------------
@@ -141,6 +187,63 @@ def list_projects(
     return [_load_project_read(p, session) for p in projects]
 
 
+@router.post("/discover", response_model=ProjectDiscoverResponse)
+def discover_project(
+    payload: ProjectDiscoverRequest,
+    session: Session = Depends(get_session),
+    gemini: GeminiService = Depends(get_gemini_service),
+    current_user: Optional[User] = Depends(get_optional_current_user),
+):
+    """
+    Stage 1 explicit user-triggered endpoint: ask 3-5 clarifying questions about
+    a student's initial hardware idea before full build-plan generation.
+    """
+    owner_id = current_user.id if current_user is not None else payload.student_id
+    if owner_id is None:
+        raise HTTPException(
+            status_code=422,
+            detail="student_id is required when unauthenticated.",
+        )
+
+    existing_project: Optional[Project] = None
+    if payload.project_id is not None:
+        existing_project = _get_authorized_project(
+            payload.project_id, session, current_user
+        )
+
+    try:
+        discovery = gemini.generate_discovery_questions(payload.idea)
+    except GeminiServiceError as exc:
+        return _gemini_error_response(exc, "discover")
+
+    derived_title = (discovery.project_title or "").strip()[:200] or "Hardware Prototype"
+    if existing_project is not None:
+        project = existing_project
+        project.title = derived_title
+        project.description = payload.idea
+        project.plan_summary = discovery.vision_summary
+        project.current_step_order = 1
+    else:
+        project = Project(
+            student_id=owner_id,
+            title=derived_title,
+            description=payload.idea,
+            plan_summary=discovery.vision_summary,
+            status=ProjectStatusEnum.DRAFT,
+            current_step_order=1,
+        )
+
+    session.add(project)
+    session.commit()
+    session.refresh(project)
+
+    return ProjectDiscoverResponse(
+        project=_load_project_read(project, session),
+        vision_summary=discovery.vision_summary,
+        questions=[DiscoveryQuestionRead(**q.model_dump()) for q in discovery.questions],
+    )
+
+
 @router.get("/{project_id}", response_model=ProjectRead)
 def get_project(
     project_id: int,
@@ -155,51 +258,31 @@ def get_project(
 @router.post("/{project_id}/generate-steps")
 def generate_steps(
     project_id: int,
+    payload: Optional[GenerateStepsRequest] = Body(default=None),
     session: Session = Depends(get_session),
     gemini: GeminiService = Depends(get_gemini_service),
     current_user: Optional[User] = Depends(get_optional_current_user),
 ):
     """
-    Explicit user-triggered endpoint: calls Gemini to generate fabrication steps.
+    Stage 2 explicit user-triggered endpoint: calls Gemini to generate fabrication steps.
 
     CRITICAL: This is only reachable via an explicit POST. No GET endpoint or
     page-load path ever invokes the LLM.
     """
     project = _get_authorized_project(project_id, session, current_user)
 
-    # Call the LLM service
+    if payload is not None and payload.discovery_answers is not None:
+        cleaned_notes = payload.discovery_answers.strip()
+        if cleaned_notes:
+            project.discovery_notes = cleaned_notes
+
+    effective_description = _compose_effective_description(project)
+
+    # Call the LLM service (preserves 2-argument contract for mocks/spies)
     try:
-        plan = gemini.generate_project_plan(project.title, project.description)
-    except GeminiConfigurationError as exc:
-        logger.warning("Gemini not configured: %s", exc)
-        return JSONResponse(
-            status_code=503,
-            content=ErrorResponse(
-                error="GEMINI_NOT_CONFIGURED",
-                message="Google Gemini API key is not configured on this server.",
-                retryable=False,
-            ).model_dump(),
-        )
-    except GeminiNetworkError as exc:
-        logger.warning("Gemini network timeout: %s", exc)
-        return JSONResponse(
-            status_code=504,
-            content=ErrorResponse(
-                error="GEMINI_NETWORK_TIMEOUT",
-                message="Network timeout contacting Google Gemini API. Please retry.",
-                retryable=True,
-            ).model_dump(),
-        )
+        plan = gemini.generate_project_plan(project.title, effective_description)
     except GeminiServiceError as exc:
-        logger.error("Gemini service error: %s", exc)
-        return JSONResponse(
-            status_code=502,
-            content=ErrorResponse(
-                error="GEMINI_UPSTREAM_ERROR",
-                message=f"Upstream error from Google Gemini API: {exc}",
-                retryable=False,
-            ).model_dump(),
-        )
+        return _gemini_error_response(exc, "generate-steps")
 
     # Clear any previously generated draft steps and BOM items for this project
     old_steps = session.exec(
@@ -240,12 +323,41 @@ def generate_steps(
         )
         session.add(bom)
 
-    # Advance project status and commit so data survives restarts
+    # Save plan summary, reset active build cursor to step 1, and commit
+    project.plan_summary = plan.summary
+    project.current_step_order = 1
     project.status = ProjectStatusEnum.IN_PROGRESS
     session.add(project)
     session.commit()
     session.refresh(project)
 
+    return _load_project_read(project, session)
+
+
+@router.patch("/{project_id}/progress", response_model=ProjectRead)
+def update_project_progress(
+    project_id: int,
+    payload: ProjectProgressUpdate,
+    session: Session = Depends(get_session),
+    current_user: Optional[User] = Depends(get_optional_current_user),
+) -> ProjectRead:
+    """Persist the student's current active step cursor in Step-by-Step Build Mode."""
+    project = _get_authorized_project(project_id, session, current_user)
+
+    steps = session.exec(
+        select(ProjectStep).where(ProjectStep.project_id == project_id)
+    ).all()
+    step_count = len(steps)
+    if step_count > 0 and payload.current_step_order > step_count:
+        raise HTTPException(
+            status_code=422,
+            detail=f"current_step_order must be between 1 and {step_count}",
+        )
+
+    project.current_step_order = payload.current_step_order
+    session.add(project)
+    session.commit()
+    session.refresh(project)
     return _load_project_read(project, session)
 
 
@@ -258,7 +370,8 @@ def project_chat(
     current_user: Optional[User] = Depends(get_optional_current_user),
 ):
     """
-    Explicit user-triggered chat endpoint. Passes project context + history to Gemini.
+    Explicit user-triggered chat endpoint. Passes project context (+ optional active step)
+    and conversation history to Gemini.
 
     CRITICAL: Only reachable via an explicit POST from the user pressing "Send".
     """
@@ -270,43 +383,24 @@ def project_chat(
         .order_by(ProjectStep.step_order)
     ).all()
 
+    active_step = None
+    if payload.step_id is not None:
+        active_step = next((s for s in steps if s.id == payload.step_id), None)
+
+    effective_description = _compose_effective_description(project)
+
     try:
-        reply = gemini.project_chat(
-            title=project.title,
-            description=project.description,
-            steps=list(steps),
-            history=payload.history,
-            user_message=payload.message,
-        )
-    except GeminiConfigurationError as exc:
-        logger.warning("Gemini not configured for chat: %s", exc)
-        return JSONResponse(
-            status_code=503,
-            content=ErrorResponse(
-                error="GEMINI_NOT_CONFIGURED",
-                message="Google Gemini API key is not configured on this server.",
-                retryable=False,
-            ).model_dump(),
-        )
-    except GeminiNetworkError as exc:
-        logger.warning("Gemini network timeout on chat: %s", exc)
-        return JSONResponse(
-            status_code=504,
-            content=ErrorResponse(
-                error="GEMINI_NETWORK_TIMEOUT",
-                message="Network timeout contacting Google Gemini API. Please retry.",
-                retryable=True,
-            ).model_dump(),
-        )
+        chat_kwargs = {
+            "title": project.title,
+            "description": effective_description,
+            "steps": list(steps),
+            "history": payload.history,
+            "user_message": payload.message,
+        }
+        if active_step is not None:
+            chat_kwargs["active_step"] = active_step
+        reply = gemini.project_chat(**chat_kwargs)
     except GeminiServiceError as exc:
-        logger.error("Gemini service error on chat: %s", exc)
-        return JSONResponse(
-            status_code=502,
-            content=ErrorResponse(
-                error="GEMINI_UPSTREAM_ERROR",
-                message=f"Upstream error from Google Gemini API: {exc}",
-                retryable=False,
-            ).model_dump(),
-        )
+        return _gemini_error_response(exc, "chat")
 
     return ProjectChatResponse(reply=reply)

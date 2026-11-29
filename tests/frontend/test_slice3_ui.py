@@ -448,3 +448,51 @@ def test_phase2_auth_modal_and_account_panel_elements():
     js = js_path.read_text(encoding="utf-8")
     assert "/api/auth/me" in js
     assert "/api/projects?mine=true" in js
+
+
+def test_phase3_discovery_plan_and_build_mode_elements():
+    """Assert semantic Phase 3 discovery, plan overview, and step-by-step build UI with zero divs."""
+    content = TEMPLATE_PATH.read_text(encoding="utf-8")
+    collector = StrictTagCollector()
+    collector.feed(content)
+
+    assert "div" not in collector.tags
+    for expected_tag in ("progress", "dialog", "form", "nav", "menu", "article", "aside"):
+        assert expected_tag in collector.tags
+
+    for expected_id in (
+        "workspace-mode-nav",
+        "btn-mode-plan",
+        "btn-mode-build",
+        "discovery-stage",
+        "discovery-form",
+        "discovery-questions-list",
+        "btn-skip-discovery",
+        "btn-generate-full-plan",
+        "plan-overview-section",
+        "btn-start-build-mode",
+        "manufacturing-flow-section",
+        "build-mode-section",
+        "build-step-counter",
+        "build-progress-bar",
+        "btn-prev-step",
+        "btn-ask-about-step",
+        "btn-complete-next-step",
+    ):
+        assert expected_id in collector.element_ids
+
+    css = CSS_PATH.read_text(encoding="utf-8")
+    for expected_css in (
+        ".workspace-mode-nav",
+        ".discovery-stage",
+        ".plan-summary-card",
+        ".build-mode-section",
+        ".active-step-card",
+        ".step-safety-callout",
+    ):
+        assert expected_css in css
+
+    js = JS_PATH.read_text(encoding="utf-8")
+    assert "/api/projects/discover" in js
+    assert "/progress" in js
+    assert "step_id" in js

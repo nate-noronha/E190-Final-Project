@@ -2356,8 +2356,12 @@ select:focus-visible {
   list-style: none;
 }
 
-.btn-action-cancel,
-.btn-action-primary {
+.auth-modal-actions .btn-action-cancel,
+.auth-modal-actions .btn-action-primary,
+.discovery-actions .btn-action-cancel,
+.discovery-actions .btn-action-primary {
+  width: auto;
+  margin-top: 0;
   min-height: var(--min-touch-target);
   padding: 0.55rem 1.05rem;
   border-radius: var(--radius-sm);
@@ -2367,25 +2371,427 @@ select:focus-visible {
   cursor: pointer;
 }
 
-.btn-action-cancel {
+.auth-modal-actions .btn-action-cancel,
+.discovery-actions .btn-action-cancel {
   border: 1px solid var(--make-surface-300);
   background-color: var(--make-surface-200);
   color: var(--make-text);
 }
 
-.btn-action-cancel:hover {
+.auth-modal-actions .btn-action-cancel:hover,
+.discovery-actions .btn-action-cancel:hover {
   background-color: var(--make-surface-300);
 }
 
-.btn-action-primary {
+.auth-modal-actions .btn-action-primary,
+.discovery-actions .btn-action-primary {
   border: 1px solid var(--make-gold);
   background-color: var(--make-gold);
   color: var(--make-ink);
 }
 
-.btn-action-primary:hover {
+.auth-modal-actions .btn-action-primary:hover,
+.discovery-actions .btn-action-primary:hover {
   background-color: var(--make-gold-hover);
   border-color: var(--make-gold-hover);
+}
+
+/* ==========================================================================
+   11C. PHASE 3 — WORKSPACE MODE SWITCHER, DISCOVERY, PLAN & BUILD MODE
+   ========================================================================== */
+.workspace-mode-nav[hidden],
+.discovery-stage[hidden],
+.plan-overview-section[hidden],
+.manufacturing-flow[hidden],
+.build-mode-section[hidden],
+.step-safety-callout[hidden],
+.build-complete-banner[hidden] {
+  display: none !important;
+}
+
+.workspace-mode-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.22rem;
+  border-radius: var(--radius-md);
+  background-color: var(--make-surface-1);
+  border: 1px solid var(--make-surface-300);
+}
+
+.mode-toggle-btn {
+  min-height: var(--min-touch-target);
+  padding: 0.4rem 0.9rem;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--make-soft);
+  font-family: var(--font-sans);
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.mode-toggle-btn:hover {
+  color: var(--make-text);
+  background-color: var(--make-surface-200);
+}
+
+.mode-toggle-btn.active {
+  background-color: var(--make-gold);
+  color: #000000;
+  font-weight: 700;
+}
+
+/* Stage 1: Discovery Interview */
+.discovery-stage,
+.plan-summary-card,
+.active-step-card {
+  display: flex;
+  flex-direction: column;
+  gap: 1.1rem;
+  padding: 1.35rem;
+  border: 1px solid var(--make-surface-300);
+  border-radius: var(--radius-lg);
+  background-color: var(--make-surface-1);
+  box-shadow: var(--shadow-card);
+}
+
+.discovery-header,
+.plan-summary-header {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.plan-summary-header {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+
+.stage-eyebrow {
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--make-gold);
+}
+
+.discovery-title,
+.plan-overview-title,
+.active-step-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.35rem;
+  font-weight: 700;
+  color: var(--make-text);
+  line-height: 1.3;
+}
+
+.discovery-summary,
+.plan-summary-text {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: 0.95rem;
+  color: var(--make-soft);
+  line-height: 1.55;
+}
+
+.discovery-form {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.discovery-questions-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.discovery-question-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  padding: 0.9rem;
+  border-radius: var(--radius-md);
+  background-color: var(--make-surface-0);
+  border: 1px solid var(--make-surface-300);
+}
+
+.discovery-question-label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.45rem;
+  font-family: var(--font-sans);
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--make-text);
+  line-height: 1.4;
+}
+
+.discovery-question-label kbd {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--make-gold);
+  background-color: rgba(238, 157, 34, 0.14);
+  padding: 0.15rem 0.45rem;
+  border-radius: var(--radius-sm);
+}
+
+.discovery-textarea,
+.discovery-answer-input {
+  min-height: 58px;
+}
+
+.discovery-extra-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.discovery-actions,
+.plan-overview-cta-group,
+.build-step-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.65rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Stage 2: Plan Overview */
+.plan-subsystem-pills {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.plan-subsystem-pill {
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  font-weight: 600;
+  padding: 0.3rem 0.65rem;
+  border-radius: var(--radius-pill);
+  background-color: var(--make-surface-100);
+  border: 1px solid var(--make-surface-300);
+  color: var(--make-soft);
+}
+
+.plan-overview-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.85rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--make-surface-300);
+}
+
+.plan-bom-summary {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: 0.86rem;
+  color: var(--make-soft);
+}
+
+.btn-start-build,
+.btn-secondary-inline,
+.btn-back-to-plan,
+.btn-step-nav,
+.btn-step-ask,
+.btn-step-next,
+.btn-jump-step {
+  min-height: var(--min-touch-target);
+  padding: 0.55rem 1rem;
+  border-radius: var(--radius-sm);
+  font-family: var(--font-sans);
+  font-size: 0.88rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.btn-start-build,
+.btn-step-next {
+  border: 1px solid var(--make-gold);
+  background-color: var(--make-gold);
+  color: #000000;
+}
+
+.btn-start-build:hover,
+.btn-step-next:hover {
+  background-color: var(--make-gold-hover);
+  border-color: var(--make-gold-hover);
+}
+
+.btn-secondary-inline,
+.btn-back-to-plan,
+.btn-step-nav,
+.btn-jump-step {
+  border: 1px solid var(--make-surface-300);
+  background-color: var(--make-surface-100);
+  color: var(--make-text);
+}
+
+.btn-secondary-inline:hover,
+.btn-back-to-plan:hover,
+.btn-step-nav:hover:not(:disabled),
+.btn-jump-step:hover {
+  background-color: var(--make-surface-200);
+  border-color: var(--make-gold);
+  color: var(--make-gold);
+}
+
+.btn-step-nav:disabled,
+.btn-step-next:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.btn-step-ask {
+  border: 1px solid var(--make-gold);
+  background: transparent;
+  color: var(--make-gold);
+}
+
+.btn-step-ask:hover {
+  background-color: rgba(238, 157, 34, 0.14);
+}
+
+/* Stage 3: Step-by-Step Build Mode */
+.build-mode-section {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.build-progress-header {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.build-progress-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.build-step-counter {
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--make-gold);
+  letter-spacing: 0.05em;
+}
+
+.build-progress-bar {
+  width: 100%;
+  height: 0.55rem;
+}
+
+.active-step-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.step-completion-pill {
+  margin-left: auto;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 0.25rem 0.6rem;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--make-surface-300);
+  background-color: var(--make-surface-100);
+  color: var(--make-soft);
+}
+
+.step-completion-pill.is-done {
+  border-color: var(--make-success);
+  background-color: rgba(16, 180, 109, 0.16);
+  color: var(--make-success-bright);
+}
+
+.active-step-instructions {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: 1rem;
+  color: var(--make-text-strong);
+  line-height: 1.65;
+}
+
+.step-safety-callout {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  padding: 0.8rem 0.95rem;
+  border-radius: var(--radius-md);
+  border: 1px solid rgba(255, 56, 53, 0.55);
+  background-color: rgba(198, 43, 41, 0.14);
+}
+
+.safety-callout-title {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  color: #ffb8b7;
+}
+
+.safety-callout-text {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: 0.88rem;
+  color: var(--make-text);
+  line-height: 1.45;
+}
+
+.build-complete-banner {
+  padding: 0.85rem 1rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--make-success);
+  background-color: rgba(16, 180, 109, 0.15);
+  color: var(--make-text);
+  font-family: var(--font-sans);
+  font-size: 0.92rem;
+  line-height: 1.45;
+}
+
+.build-step-controls {
+  justify-content: space-between;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--make-surface-300);
+}
+
+.step-safety-inline {
+  margin: 0;
+  padding: 0.55rem 0.75rem;
+  border-radius: var(--radius-sm);
+  border-left: 3px solid var(--make-danger);
+  background-color: rgba(198, 43, 41, 0.14);
+  color: var(--make-text);
+  font-family: var(--font-sans);
+  font-size: 0.84rem;
+  line-height: 1.45;
 }
 
 /* ==========================================================================
@@ -2479,6 +2885,37 @@ select:focus-visible {
 
   .subhead-title {
     font-size: 0.98rem;
+  }
+
+  .workspace-mode-nav {
+    order: 3;
+    width: 100%;
+    justify-content: stretch;
+  }
+
+  .mode-toggle-btn {
+    flex: 1;
+    text-align: center;
+    padding: 0.4rem 0.55rem;
+    font-size: 0.8rem;
+  }
+
+  .discovery-textarea,
+  .discovery-answer-input {
+    font-size: 16px;
+  }
+
+  .discovery-actions,
+  .plan-overview-cta-group,
+  .build-step-controls {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .discovery-actions > button,
+  .plan-overview-cta-group > button,
+  .build-step-controls > button {
+    width: 100%;
   }
 }
 
