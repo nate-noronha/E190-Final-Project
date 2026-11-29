@@ -112,6 +112,13 @@ class ProjectBOMItemRead(BaseModel):
     model_config = {"from_attributes": True}
 
 
+class ExternalGuideRead(BaseModel):
+    title: str
+    source: str
+    url: str
+    why_helpful: str
+
+
 class ProjectRead(BaseModel):
     id: int
     student_id: int
@@ -121,6 +128,8 @@ class ProjectRead(BaseModel):
     plan_summary: Optional[str] = None
     discovery_notes: Optional[str] = None
     current_step_order: int = 1
+    block_diagram_mermaid: Optional[str] = None
+    external_guides: list[ExternalGuideRead] = []
     created_at: datetime
     steps: list[ProjectStepRead] = []
     bom_items: list[ProjectBOMItemRead] = []

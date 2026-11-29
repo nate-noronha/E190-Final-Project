@@ -2795,6 +2795,173 @@ select:focus-visible {
 }
 
 /* ==========================================================================
+   11D. PHASE 4 — VISUAL BLOCK DIAGRAM & EXTERNAL REFERENCE GUIDES
+   ========================================================================== */
+.block-diagram-card[hidden],
+.block-diagram-source-wrap[hidden],
+.external-guides-card[hidden] {
+  display: none !important;
+}
+
+.block-diagram-card,
+.external-guides-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  padding: 1.25rem;
+  border: 1px solid var(--make-surface-300);
+  border-radius: var(--radius-lg);
+  background-color: var(--make-surface-1);
+  box-shadow: var(--shadow-card);
+  margin: 0;
+}
+
+.block-diagram-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+}
+
+.block-diagram-title-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.block-diagram-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--make-text);
+}
+
+.block-diagram-canvas {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  padding: 1rem;
+  border-radius: var(--radius-md);
+  background-color: var(--make-surface-0);
+  border: 1px solid var(--make-surface-300);
+  display: flex;
+  justify-content: center;
+}
+
+.block-diagram-canvas svg {
+  max-width: 100%;
+  height: auto;
+  display: block;
+}
+
+.block-diagram-source-wrap {
+  margin: 0;
+  padding: 0.9rem;
+  border-radius: var(--radius-md);
+  background-color: var(--make-surface-0);
+  border: 1px solid var(--make-surface-300);
+  overflow-x: auto;
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  color: var(--make-soft);
+  line-height: 1.5;
+}
+
+.block-diagram-caption {
+  font-family: var(--font-sans);
+  font-size: 0.8rem;
+  color: var(--make-muted);
+}
+
+.external-guides-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 0.75rem;
+}
+
+.drawer-guides-list {
+  grid-template-columns: 1fr;
+}
+
+.drawer-guides-section {
+  margin-top: 1.4rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.guide-card-item {
+  list-style: none;
+}
+
+.guide-card {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  padding: 0.9rem;
+  border-radius: var(--radius-md);
+  background-color: var(--make-surface-0);
+  border: 1px solid var(--make-surface-300);
+  transition: border-color 0.15s ease;
+}
+
+.guide-card:hover {
+  border-color: var(--make-gold);
+}
+
+.guide-source-badge {
+  align-self: flex-start;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--make-gold);
+  background-color: rgba(238, 157, 34, 0.14);
+  padding: 0.18rem 0.5rem;
+  border-radius: var(--radius-sm);
+}
+
+.guide-title-link {
+  color: var(--make-text);
+  font-family: var(--font-sans);
+  font-size: 0.92rem;
+  font-weight: 700;
+  text-decoration: none;
+  min-height: var(--min-touch-target);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.guide-title-link:hover {
+  color: var(--make-gold);
+  text-decoration: underline;
+}
+
+.guide-why {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: 0.84rem;
+  color: var(--make-soft);
+  line-height: 1.45;
+}
+
+.guide-empty-item {
+  list-style: none;
+  padding: 0.85rem;
+  border: 1px dashed var(--make-surface-300);
+  border-radius: var(--radius-md);
+  font-family: var(--font-sans);
+  font-size: 0.84rem;
+  color: var(--make-muted);
+}
+
+/* ==========================================================================
    12. MEDIA QUERIES (DESKTOP 3-COLUMN CHATGPT WORKSPACE)
    ========================================================================== */
 
@@ -2916,6 +3083,10 @@ select:focus-visible {
   .plan-overview-cta-group > button,
   .build-step-controls > button {
     width: 100%;
+  }
+
+  .external-guides-list {
+    grid-template-columns: 1fr;
   }
 }
 

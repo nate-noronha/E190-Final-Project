@@ -94,6 +94,14 @@ def init_db():
             migrations.append(
                 "ALTER TABLE projects ADD COLUMN current_step_order INTEGER NOT NULL DEFAULT 1"
             )
+        if "block_diagram_mermaid" not in project_cols:
+            migrations.append(
+                "ALTER TABLE projects ADD COLUMN block_diagram_mermaid TEXT"
+            )
+        if "external_guides_json" not in project_cols:
+            migrations.append(
+                "ALTER TABLE projects ADD COLUMN external_guides_json TEXT"
+            )
         if migrations:
             with engine.begin() as conn:
                 for ddl in migrations:

@@ -8,8 +8,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Righteous&family=Lexend:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/css/style.css?v=11">
-  <script src="/static/js/app.js?v=11" defer></script>
+  <link rel="stylesheet" href="/static/css/style.css?v=12">
+  <script src="/static/js/app.js?v=12" defer></script>
 </head>
 <body class="app-shell">
 
@@ -168,6 +168,29 @@
             </menu>
           </footer>
         </article>
+
+        <!-- SYSTEM BLOCK DIAGRAM (MERMAID + FALLBACK) -->
+        <figure id="project-block-diagram" class="block-diagram-card" aria-label="System Block Diagram" hidden>
+          <header class="block-diagram-header">
+            <hgroup class="block-diagram-title-group">
+              <span class="stage-eyebrow">[SYSTEM ARCHITECTURE &bull; BLOCK DIAGRAM]</span>
+              <h3 class="block-diagram-title">Subsystems &amp; Build Flow</h3>
+            </hgroup>
+            <button type="button" id="btn-toggle-diagram-source" class="btn-secondary-inline" aria-expanded="false">View Mermaid Code</button>
+          </header>
+          <section id="block-diagram-canvas" class="block-diagram-canvas" aria-live="polite"></section>
+          <pre id="block-diagram-source-wrap" class="block-diagram-source-wrap" hidden><code id="block-diagram-source"></code></pre>
+          <figcaption id="block-diagram-caption" class="block-diagram-caption">High-level visual overview of subsystems, interfaces, and build sequence.</figcaption>
+        </figure>
+
+        <!-- EXTERNAL REFERENCE GUIDES & SIMILAR PROJECTS -->
+        <section id="plan-guides-section" class="external-guides-card" aria-label="External Reference Guides and Similar Projects" hidden>
+          <header class="section-subhead">
+            <h3 class="subhead-title">SIMILAR PROJECTS &amp; REFERENCE GUIDES</h3>
+            <span id="plan-guides-count-badge" class="subhead-badge">0 GUIDES</span>
+          </header>
+          <ul id="plan-guides-list" class="external-guides-list"></ul>
+        </section>
       </section>
 
       <!-- MANUFACTURING STEP READER (visible in Plan Overview once steps exist) -->
@@ -407,6 +430,17 @@
             </tbody>
           </table>
         </section>
+      </section>
+
+      <!-- External Reference Guides (Right Drawer Mirror) -->
+      <section id="drawer-guides-section" class="drawer-guides-section" aria-label="External Reference Guides">
+        <header class="section-subhead">
+          <h3 class="subhead-title">EXTERNAL REFERENCE GUIDES</h3>
+          <span id="drawer-guides-count-badge" class="subhead-badge">0 GUIDES</span>
+        </header>
+        <ul id="drawer-guides-list" class="external-guides-list drawer-guides-list">
+          <li class="guide-empty-item">Generate or load a project plan to inspect external reference guides and similar builds.</li>
+        </ul>
       </section>
     </section>
 

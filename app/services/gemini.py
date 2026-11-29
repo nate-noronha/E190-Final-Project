@@ -13,9 +13,10 @@ Usage:
 """
 
 import os
+import re
 from typing import Optional
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app.models.enums import (
     BOMSourceStatusEnum,
@@ -70,10 +71,19 @@ class GeminiBOMOutput(BaseModel):
     external_purchase_note: Optional[str] = None
 
 
+class GeminiExternalGuideOutput(BaseModel):
+    title: str
+    source: str
+    url: str
+    why_helpful: str
+
+
 class GeminiProjectPlanOutput(BaseModel):
     summary: str
     steps: list[GeminiStepOutput]
     bom_items: list[GeminiBOMOutput]
+    block_diagram_mermaid: Optional[str] = None
+    external_guides: list[GeminiExternalGuideOutput] = Field(default_factory=list)
 
 
 class GeminiDiscoveryQuestion(BaseModel):
@@ -86,6 +96,117 @@ class GeminiDiscoveryOutput(BaseModel):
     project_title: str
     vision_summary: str
     questions: list[GeminiDiscoveryQuestion]
+
+
+# ---------------------------------------------------------------------------
+# Phase 4 helpers: Mermaid & External Reference Guides sanitization
+# ---------------------------------------------------------------------------
+
+_MERMAID_FENCE_RE = re.compile(
+    r"^\s*```(?:mermaid)?\s*\n?([\s\S]*?)\n?\s*```\s*$",
+    re.IGNORECASE,
+)
+
+
+def sanitize_mermaid_diagram(raw: Optional[str]) -> Optional[str]:
+    """Strip surrounding whitespace and optional markdown ```mermaid code fences."""
+    if not raw or not isinstance(raw, str):
+        return None
+    cleaned = raw.strip()
+    match = _MERMAID_FENCE_RE.match(cleaned)
+    if match:
+        cleaned = match.group(1).strip()
+    return cleaned or None
+
+
+def _safe_mermaid_label(text: str, max_len: int = 56) -> str:
+    collapsed = " ".join(str(text or "").split())
+    safe = (
+        collapsed.replace('"', "'")
+        .replace("[", "(")
+        .replace("]", ")")
+        .replace("<", "")
+        .replace(">", "")
+    )
+    if len(safe) > max_len:
+        return safe[: max_len - 3].rstrip() + "..."
+    return safe or "Build Step"
+
+
+def build_fallback_block_diagram(title: str, steps: list) -> str:
+    """Synthesize a valid Mermaid flowchart LR from step order and titles."""
+    lines = ["flowchart LR"]
+    if not steps:
+        lines.append(f'  P1["{_safe_mermaid_label(title)}"]')
+        return "\n".join(lines)
+
+    node_ids: list[str] = []
+    for idx, step in enumerate(steps[:12], start=1):
+        step_title = (
+            step.get("title")
+            if isinstance(step, dict)
+            else getattr(step, "title", None)
+        )
+        subsystem = (
+            step.get("subsystem")
+            if isinstance(step, dict)
+            else getattr(step, "subsystem", None)
+        )
+        sub_val = (
+            subsystem.value if hasattr(subsystem, "value") else str(subsystem or "")
+        ).upper()
+        prefix = f"{sub_val}: " if sub_val else ""
+        node_id = f"S{idx}"
+        node_ids.append(node_id)
+        label = _safe_mermaid_label(f"{prefix}{step_title or f'Step {idx}'}")
+        lines.append(f'  {node_id}["{label}"]')
+
+    for i in range(len(node_ids) - 1):
+        lines.append(f"  {node_ids[i]} --> {node_ids[i + 1]}")
+
+    return "\n".join(lines)
+
+
+def sanitize_external_guides(guides: list) -> list[dict]:
+    """Validate and deduplicate external guides, permitting only http(s):// URLs."""
+    cleaned: list[dict] = []
+    seen_urls: set[str] = set()
+
+    for entry in guides or []:
+        if isinstance(entry, BaseModel):
+            raw_dict = entry.model_dump()
+        elif isinstance(entry, dict):
+            raw_dict = entry
+        else:
+            continue
+
+        title = str(raw_dict.get("title") or "").strip()
+        source = str(raw_dict.get("source") or "Reference").strip() or "Reference"
+        url = str(raw_dict.get("url") or "").strip()
+        why = str(raw_dict.get("why_helpful") or "").strip()
+
+        if not title or not url:
+            continue
+        if not url.lower().startswith(("https://", "http://")):
+            continue
+
+        norm_key = url.rstrip("/").lower()
+        if norm_key in seen_urls:
+            continue
+        seen_urls.add(norm_key)
+
+        cleaned.append(
+            {
+                "title": title,
+                "source": source,
+                "url": url,
+                "why_helpful": why,
+            }
+        )
+        if len(cleaned) >= 8:
+            break
+
+    return cleaned
 
 
 # ---------------------------------------------------------------------------
@@ -135,6 +256,14 @@ When in doubt about a tool, default to `requires_steward_signoff: true`.
   is commonly stocked at HMC (e.g., standard resistors, M3 hardware, PLA filament).
   Otherwise use `external_purchase_needed`.
 - If a BOM item is associated with a specific campus facility, set `facility` accordingly.
+- Include `block_diagram_mermaid`: a valid Mermaid flowchart starting with `flowchart LR` or
+  `flowchart TD` connecting subsystems, power/signal/mechanical interfaces, and build phases
+  (raw Mermaid text only — NO markdown ``` code fences, simple alphanumeric node IDs like
+  `PWR`, `MCU`, `MECH`, and double-quoted labels without HTML tags).
+- Include `external_guides`: 3 to 5 helpful external reference guides or similar hardware builds
+  (`title`, `source` e.g. `"Instructables"`, `"Hackaday"`, `"Adafruit Learn"`, `"SparkFun Learn"`,
+  valid `https://` `url` preferring reliable official docs or targeted search URLs to avoid 404s,
+  and a concise 1-sentence `why_helpful`).
 """
 
 _DISCOVERY_SYSTEM_PROMPT = """\

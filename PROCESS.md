@@ -305,3 +305,19 @@ This document records architectural decisions, test verification results, user i
 - **Verification**:
   - Added 9 backend tests in `tests/backend/test_phase3_workflow.py` (discovery parsing/errors, step-scoped chat prompt context, `/discover` draft creation & cross-user `403`, clarified `discovery_notes` durability across `reset_engine()`, `/progress` validation/persistence, `step_id` forwarding, and idempotent `projects` migration) plus `test_phase3_discovery_plan_and_build_mode_elements` in `tests/frontend/test_slice3_ui.py`.
   - Verified JavaScript syntax (`node --check app/static/js/app.js`) and full test suite: **103/103 passed in 3.57s**.
+
+---
+
+## 2026-11-28: Wally v2 — Phase 4 (Visual Block Diagram & External Reference Guides)
+
+- **Branch**: `feat/phase-4-block-diagram-reference-guides`
+- **Deliverables Implemented**:
+  - **Persistence & Sanitization (`app/models/domain.py`, `app/database.py`, `app/models/schemas.py`, `app/services/gemini.py`, `app/routers/projects.py`)**:
+    - Added `block_diagram_mermaid` and `external_guides_json` columns to `Project` (plus idempotent `init_db()` migrations) and `block_diagram_mermaid` + `external_guides: list[ExternalGuideRead]` to `ProjectRead`.
+    - Extended `GeminiProjectPlanOutput` with optional `block_diagram_mermaid` and `external_guides`, plus pure helpers `sanitize_mermaid_diagram()` (strips markdown code fences), `build_fallback_block_diagram()` (synthesizes safe `flowchart LR` from steps when omitted), and `sanitize_external_guides()` (permits only `http(s)://` URLs and deduplicates entries).
+  - **Visual Block Diagram & Guide Cards (`app/templates/index.html`, `app/static/css/style.css`, `app/static/js/app.js`)**:
+    - Added semantic `<figure id="project-block-diagram">` (with toggleable Mermaid code fallback) and `<section id="plan-guides-section">` inside Plan Overview, plus `<section id="drawer-guides-section">` in the right-hand drawer (`?v=12`).
+    - Added lazy on-demand `mermaid@11` ESM loader (`securityLevel: "strict"`, dark/gold HMC MAKE theme) with offline source fallback, enriched built-in preset projects with flowcharts and real reference guides, and verified zero page-load LLM/CDN side effects and zero `<div>` tags.
+- **Verification**:
+  - Added 7 backend tests in `tests/backend/test_phase4_diagrams_guides.py` (Mermaid/guide sanitization, fallback flowchart generation, Gemini structured output parsing, DB persistence across `reset_engine()`, and idempotent Phase 4 DB migration) plus `test_phase4_block_diagram_and_external_guides_elements` in `tests/frontend/test_slice3_ui.py`.
+  - Verified JavaScript syntax (`node --check app/static/js/app.js`) and full test suite: **111/111 passed in 3.86s**.
