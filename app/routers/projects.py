@@ -6,14 +6,14 @@ Only explicit POST requests to /generate-steps and /chat trigger Gemini.
 """
 
 import logging
-from typing import List
+from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import JSONResponse
 from sqlmodel import Session, select
 
 from app.database import get_session
-from app.models.domain import Project, ProjectBOMItem, ProjectStep
+from app.models.domain import Project, ProjectBOMItem, ProjectStep, User
 from app.models.enums import ProjectStatusEnum
 from app.models.schemas import (
     ErrorResponse,
@@ -22,6 +22,7 @@ from app.models.schemas import (
     ProjectCreate,
     ProjectRead,
 )
+from app.services.auth import get_optional_current_user
 from app.services.gemini import (
     GeminiConfigurationError,
     GeminiNetworkError,
@@ -70,6 +71,23 @@ def _load_project_read(project: Project, session: Session) -> ProjectRead:
     )
 
 
+def _get_authorized_project(
+    project_id: int,
+    session: Session,
+    current_user: Optional[User],
+) -> Project:
+    """Fetch a project or raise 404; enforce ownership (403) when authenticated."""
+    project = session.get(Project, project_id)
+    if project is None:
+        raise HTTPException(status_code=404, detail="Project not found")
+    if current_user is not None and project.student_id != current_user.id:
+        raise HTTPException(
+            status_code=403,
+            detail="You do not have access to this project.",
+        )
+    return project
+
+
 # ---------------------------------------------------------------------------
 # Endpoints
 # ---------------------------------------------------------------------------
@@ -79,10 +97,18 @@ def _load_project_read(project: Project, session: Session) -> ProjectRead:
 def create_project(
     payload: ProjectCreate,
     session: Session = Depends(get_session),
+    current_user: Optional[User] = Depends(get_optional_current_user),
 ) -> ProjectRead:
     """Create a new project record. Does NOT call the LLM."""
+    owner_id = current_user.id if current_user is not None else payload.student_id
+    if owner_id is None:
+        raise HTTPException(
+            status_code=422,
+            detail="student_id is required when unauthenticated.",
+        )
+
     project = Project(
-        student_id=payload.student_id,
+        student_id=owner_id,
         title=payload.title,
         description=payload.description,
     )
@@ -94,10 +120,24 @@ def create_project(
 
 @router.get("", response_model=List[ProjectRead])
 def list_projects(
+    mine: bool = False,
     session: Session = Depends(get_session),
+    current_user: Optional[User] = Depends(get_optional_current_user),
 ) -> List[ProjectRead]:
-    """List all projects with their steps and BOM items. No LLM calls."""
-    projects = session.exec(select(Project)).all()
+    """List projects scoped to the signed-in user (or all when unauthenticated and mine=False)."""
+    if mine and current_user is None:
+        raise HTTPException(
+            status_code=401,
+            detail="Sign in to sync your private projects.",
+        )
+
+    stmt = select(Project)
+    if current_user is not None:
+        stmt = stmt.where(Project.student_id == current_user.id).order_by(
+            Project.created_at.desc()
+        )
+
+    projects = session.exec(stmt).all()
     return [_load_project_read(p, session) for p in projects]
 
 
@@ -105,11 +145,10 @@ def list_projects(
 def get_project(
     project_id: int,
     session: Session = Depends(get_session),
+    current_user: Optional[User] = Depends(get_optional_current_user),
 ) -> ProjectRead:
-    """Return a single project with steps and BOM items, or 404."""
-    project = session.get(Project, project_id)
-    if project is None:
-        raise HTTPException(status_code=404, detail="Project not found")
+    """Return a single project with steps and BOM items, or 404/403."""
+    project = _get_authorized_project(project_id, session, current_user)
     return _load_project_read(project, session)
 
 
@@ -118,6 +157,7 @@ def generate_steps(
     project_id: int,
     session: Session = Depends(get_session),
     gemini: GeminiService = Depends(get_gemini_service),
+    current_user: Optional[User] = Depends(get_optional_current_user),
 ):
     """
     Explicit user-triggered endpoint: calls Gemini to generate fabrication steps.
@@ -125,9 +165,7 @@ def generate_steps(
     CRITICAL: This is only reachable via an explicit POST. No GET endpoint or
     page-load path ever invokes the LLM.
     """
-    project = session.get(Project, project_id)
-    if project is None:
-        raise HTTPException(status_code=404, detail="Project not found")
+    project = _get_authorized_project(project_id, session, current_user)
 
     # Call the LLM service
     try:
@@ -217,15 +255,14 @@ def project_chat(
     payload: ProjectChatRequest,
     session: Session = Depends(get_session),
     gemini: GeminiService = Depends(get_gemini_service),
+    current_user: Optional[User] = Depends(get_optional_current_user),
 ):
     """
     Explicit user-triggered chat endpoint. Passes project context + history to Gemini.
 
     CRITICAL: Only reachable via an explicit POST from the user pressing "Send".
     """
-    project = session.get(Project, project_id)
-    if project is None:
-        raise HTTPException(status_code=404, detail="Project not found")
+    project = _get_authorized_project(project_id, session, current_user)
 
     steps = session.exec(
         select(ProjectStep)

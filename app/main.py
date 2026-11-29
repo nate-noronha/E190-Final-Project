@@ -10,6 +10,7 @@ load_dotenv()
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
+from app.routers.auth import router as auth_router
 from app.routers.health import router as health_router
 from app.routers.integrations import router as integrations_router
 from app.routers.inventory import router as inventory_router
@@ -72,6 +73,7 @@ async def read_root():
 
 
 app.include_router(health_router)
+app.include_router(auth_router)
 app.include_router(users_router)
 app.include_router(projects_router)
 app.include_router(steps_router)

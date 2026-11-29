@@ -265,3 +265,25 @@ This document records architectural decisions, test verification results, user i
 - **Verification**:
   - Added `test_phase1_sticky_chatbar_and_highlight_to_ask_elements` in `tests/frontend/test_slice3_ui.py`.
   - Full test suite: **88/88 passed in 2.08s** (including zero `<div>` tags in HTML/JS and zero page-load LLM calls).
+
+---
+
+## 2026-11-28: Wally v2 — Phase 2 (User Accounts, Login & Private Projects)
+
+- **Branch**: `feat/phase-2-auth-private-projects`
+- **Problem Fixed**:
+  - Previously, clicking **Sync** (`#btn-refresh-projects`) fetched all rows from `GET /api/projects`, exposing queries across every student using Wally, and `ensureStudentUser()` auto-reused/created a shared `"student@hmc.edu"` fallback account.
+- **Deliverables Implemented**:
+  - **Session Auth & Password Hashing (`app/services/auth.py`, `app/routers/auth.py`, `app/models/domain.py`, `app/database.py`, `app/models/schemas.py`)**:
+    - Added nullable `password_hash` column on `User` plus an idempotent `init_db()` migration (`ALTER TABLE users ADD COLUMN password_hash VARCHAR(255)`) for live Railway Postgres deployments.
+    - Implemented stdlib PBKDF2-SHA256 password hashing (`200,000` iterations + random salt) and HMAC-SHA256 signed `HttpOnly` session cookies (`wally_session`, secret loaded from `os.getenv`).
+    - Mounted `/api/auth/register`, `/api/auth/login`, `/api/auth/logout`, and `/api/auth/me`.
+  - **Private Project Scoping (`app/routers/projects.py`)**:
+    - Scoped `GET /api/projects` to the signed-in user and enforced `401` on `GET /api/projects?mine=true` when unauthenticated (preserving unauthenticated `200` on plain `GET /api/projects` for startup health/zero-LLM invariants).
+    - Enforced `403 Forbidden` on cross-user access across `GET /api/projects/{id}`, `POST /api/projects/{id}/generate-steps`, and `POST /api/projects/{id}/chat`, and auto-bound `POST /api/projects` ownership to `current_user.id`.
+  - **Semantic Auth UI (`app/templates/index.html`, `app/static/css/style.css`, `app/static/js/app.js`)**:
+    - Added `#account-panel` in the sidebar footer and a native `<dialog id="auth-modal">` Sign In / Create Account modal (zero `<div>` tags, `44px` mobile touch targets, bumped static asset cache tags to `?v=10`).
+    - Updated `loadCurrentUser()`, `syncMyProjects()` (`Sync`), `ensureStudentUser()`, and `#btn-logout` to scope sidebar history strictly to the signed-in user without issuing any LLM calls on page load.
+- **Verification**:
+  - Added 4 backend tests in `tests/backend/test_auth.py` (registration/cookie/duplicate `409`, login/logout/`/api/auth/me`/`401`, cross-user privacy isolation + `403`/`401`, and idempotent SQLite `init_db()` migration) plus `test_phase2_auth_modal_and_account_panel_elements` in `tests/frontend/test_slice3_ui.py`.
+  - Verified JavaScript syntax (`node --check app/static/js/app.js`) and full test suite: **93/93 passed in 2.78s**.

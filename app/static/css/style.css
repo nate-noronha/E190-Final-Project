@@ -2156,6 +2156,239 @@ select:focus-visible {
 }
 
 /* ==========================================================================
+   11B. ACCOUNT PANEL & AUTHENTICATION MODAL (PHASE 2)
+   ========================================================================== */
+.account-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  padding: 0.65rem;
+  border: 1px solid rgba(35, 30, 31, 0.25);
+  border-radius: var(--radius-md);
+  background: rgba(35, 30, 31, 0.08);
+}
+
+.account-panel [hidden],
+.auth-dialog [hidden] {
+  display: none !important;
+}
+
+.btn-auth-action {
+  min-height: var(--min-touch-target);
+  width: 100%;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--make-surface-100);
+  border-radius: var(--radius-sm);
+  background-color: var(--make-surface-100);
+  color: var(--make-gold);
+  font-family: var(--font-sans);
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.btn-auth-action:hover {
+  background-color: var(--make-ink);
+  color: var(--make-gold-hover);
+}
+
+.account-user-label {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--make-surface-100);
+  line-height: 1.3;
+  word-break: break-word;
+}
+
+.btn-auth-logout {
+  min-height: var(--min-touch-target);
+  width: 100%;
+  padding: 0.45rem 0.75rem;
+  border: 1.5px solid var(--make-surface-100);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--make-surface-100);
+  font-family: var(--font-sans);
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.btn-auth-logout:hover {
+  background-color: var(--make-surface-100);
+  color: var(--make-gold);
+}
+
+.stark-dialog,
+.auth-dialog {
+  margin: auto;
+  padding: 0;
+  width: min(92vw, 26rem);
+  max-width: 92vw;
+  border: 1px solid var(--make-surface-300);
+  border-radius: var(--radius-lg);
+  background-color: var(--make-surface-100);
+  color: var(--make-text);
+  box-shadow: 0 24px 48px rgba(0, 0, 0, 0.7);
+}
+
+.stark-dialog:not([open]),
+.auth-dialog:not([open]) {
+  display: none;
+}
+
+.stark-dialog::backdrop,
+.auth-dialog::backdrop {
+  background: rgba(8, 2, 2, 0.78);
+  backdrop-filter: blur(4px);
+}
+
+.dialog-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  padding: 1.4rem;
+}
+
+.auth-modal-header {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.auth-modal-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: var(--make-text);
+}
+
+.auth-modal-hint {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: 0.85rem;
+  color: var(--make-soft);
+  line-height: 1.4;
+}
+
+.auth-mode-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.45rem;
+  padding: 0.25rem;
+  border-radius: var(--radius-md);
+  background-color: var(--make-surface-0);
+  border: 1px solid var(--make-surface-300);
+}
+
+.auth-mode-btn {
+  min-height: var(--min-touch-target);
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--make-soft);
+  font-family: var(--font-sans);
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.auth-mode-btn.active {
+  background-color: var(--make-gold);
+  color: var(--make-ink);
+  font-weight: 700;
+}
+
+.auth-field-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.auth-label {
+  font-family: var(--font-sans);
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--make-soft);
+}
+
+.auth-input {
+  min-height: var(--min-touch-target);
+  width: 100%;
+  padding: 0.55rem 0.8rem;
+  border: 1px solid var(--make-surface-300);
+  border-radius: var(--radius-sm);
+  background-color: var(--make-surface-0);
+  color: var(--make-text);
+  font-family: var(--font-sans);
+  font-size: 0.95rem;
+}
+
+.auth-input:focus {
+  outline: 2px solid var(--make-gold);
+  border-color: var(--make-gold);
+}
+
+.auth-error-msg {
+  margin: 0;
+  padding: 0.6rem 0.75rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--make-danger);
+  background-color: rgba(198, 43, 41, 0.18);
+  color: #ffd6d6;
+  font-family: var(--font-sans);
+  font-size: 0.85rem;
+  line-height: 1.4;
+}
+
+.auth-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.65rem;
+  margin: 0.25rem 0 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.btn-action-cancel,
+.btn-action-primary {
+  min-height: var(--min-touch-target);
+  padding: 0.55rem 1.05rem;
+  border-radius: var(--radius-sm);
+  font-family: var(--font-sans);
+  font-size: 0.9rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.btn-action-cancel {
+  border: 1px solid var(--make-surface-300);
+  background-color: var(--make-surface-200);
+  color: var(--make-text);
+}
+
+.btn-action-cancel:hover {
+  background-color: var(--make-surface-300);
+}
+
+.btn-action-primary {
+  border: 1px solid var(--make-gold);
+  background-color: var(--make-gold);
+  color: var(--make-ink);
+}
+
+.btn-action-primary:hover {
+  background-color: var(--make-gold-hover);
+  border-color: var(--make-gold-hover);
+}
+
+/* ==========================================================================
    12. MEDIA QUERIES (DESKTOP 3-COLUMN CHATGPT WORKSPACE)
    ========================================================================== */
 
