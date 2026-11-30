@@ -321,3 +321,21 @@ This document records architectural decisions, test verification results, user i
 - **Verification**:
   - Added 7 backend tests in `tests/backend/test_phase4_diagrams_guides.py` (Mermaid/guide sanitization, fallback flowchart generation, Gemini structured output parsing, DB persistence across `reset_engine()`, and idempotent Phase 4 DB migration) plus `test_phase4_block_diagram_and_external_guides_elements` in `tests/frontend/test_slice3_ui.py`.
   - Verified JavaScript syntax (`node --check app/static/js/app.js`) and full test suite: **111/111 passed in 3.86s**.
+
+---
+
+## 2026-11-30: Wally v2 — Phase 5 (Forkable Multi-Path Chats)
+
+- **Branch**: `feat/phase-5-forkable-chat-branches`
+- **Deliverables Implemented**:
+  - **Multi-Branch Chat Persistence (`app/models/domain.py`, `app/models/__init__.py`, `app/models/schemas.py`, `tests/conftest.py`)**:
+    - Added `ChatThread` and `ChatMessage` relational tables (`parent_thread_id`, indexed `fork_from_message_id`, `subsystem_focus`, `step_id`, `label`) and registered them in `app/models/__init__.py` + `tests/conftest.py` (`TRUNCATE`).
+    - Added `ChatMessageRead` (`is_inherited`), `ChatThreadRead` (`message_count`), `ChatThreadDetailResponse`, `ChatForkRequest`, `ChatThreadMessageCreate`, and `ChatThreadMessageResponse`.
+  - **Lineage-Aware Fork Router & Subsystem Focus Lens (`app/routers/chat.py`, `app/main.py`, `app/services/gemini.py`)**:
+    - Mounted `/api/projects/{project_id}/threads`, `/api/threads/{thread_id}/messages` (`GET`/`POST`), and `/api/threads/{thread_id}/fork` (`POST`), resolving ancestor chains cleanly up to each fork point without leaking messages across sibling branches.
+    - Extended `GeminiService.project_chat(..., subsystem_focus=...)` so discipline branches (`electrical`, `mechanical`, `firmware`, `assembly`, `aesthetic`) focus answers on that subsystem while retaining full inherited context.
+  - **Branch Switcher & Fork Dialog (`app/templates/index.html`, `app/static/css/style.css`, `app/static/js/app.js`)**:
+    - Added semantic `#chat-branch-nav`, `#chat-branch-context`, inherited-context divider (`.chat-fork-divider`), `"Fork from here"` action on persisted chat bubbles, and `<dialog id="fork-chat-modal">` (`?v=13`) with zero `<div>` tags and zero page-load LLM calls.
+- **Verification**:
+  - Added 4 backend tests in `tests/backend/test_phase5_chat_forks.py` (subsystem focus prompt injection, auto-`Main` zero-LLM initialization + `403` isolation, multi-path parallel & nested fork lineage durability across `reset_engine()`, and `404`/`503` error handling) plus `test_phase5_forkable_chat_elements` in `tests/frontend/test_slice3_ui.py`.
+  - Verified JavaScript syntax (`node --check app/static/js/app.js`) and full test suite: **116/116 passed in 4.52s**.

@@ -48,8 +48,8 @@ def clean_tables():
     with engine.connect() as conn:
         conn.execute(
             __import__("sqlalchemy").text(
-                "TRUNCATE TABLE project_bom_items, project_steps, inventory_items, "
-                "projects, users RESTART IDENTITY CASCADE"
+                "TRUNCATE TABLE chat_messages, chat_threads, project_bom_items, "
+                "project_steps, inventory_items, projects, users RESTART IDENTITY CASCADE"
             )
         )
         conn.commit()

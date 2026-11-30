@@ -534,3 +534,39 @@ def test_phase4_block_diagram_and_external_guides_elements():
     assert "external_guides" in js
     assert "mermaid" in js
     assert 'securityLevel: "strict"' in js
+
+
+def test_phase5_forkable_chat_elements():
+    """Assert semantic Phase 5 branch switcher, fork dialog, and zero-div markup."""
+    content = TEMPLATE_PATH.read_text(encoding="utf-8")
+    collector = StrictTagCollector()
+    collector.feed(content)
+
+    assert "div" not in collector.tags
+    for expected_id in (
+        "chat-branch-nav",
+        "chat-branch-list",
+        "btn-new-fork-from-tip",
+        "chat-branch-context",
+        "fork-chat-modal",
+        "fork-chat-form",
+        "fork-label-input",
+        "fork-subsystem-select",
+        "btn-fork-submit",
+    ):
+        assert expected_id in collector.element_ids
+
+    css = CSS_PATH.read_text(encoding="utf-8")
+    for expected_css in (
+        ".chat-branch-nav",
+        ".branch-pill-btn",
+        ".btn-fork-message",
+        ".chat-fork-divider",
+    ):
+        assert expected_css in css
+
+    js = JS_PATH.read_text(encoding="utf-8")
+    assert "/threads" in js
+    assert "/fork" in js
+    assert "subsystem_focus" in js
+    assert "is_inherited" in js

@@ -90,3 +90,29 @@ class ProjectBOMItem(SQLModel, table=True):
         default=None, foreign_key="inventory_items.id"
     )
     external_purchase_note: Optional[str] = Field(default=None)
+
+
+class ChatThread(SQLModel, table=True):
+    __tablename__ = "chat_threads"
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    project_id: int = Field(foreign_key="projects.id", index=True)
+    step_id: Optional[int] = Field(default=None, foreign_key="project_steps.id", index=True)
+    parent_thread_id: Optional[int] = Field(default=None, foreign_key="chat_threads.id", index=True)
+    # Indexed reference to ChatMessage.id (kept without DB FK to avoid circular FK cycle with chat_messages)
+    fork_from_message_id: Optional[int] = Field(default=None, index=True)
+    label: str = Field(default="Main", min_length=1, max_length=120)
+    subsystem_focus: Optional[SubsystemEnum] = Field(default=None, index=True)
+    created_by_user_id: Optional[int] = Field(default=None, foreign_key="users.id")
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+
+class ChatMessage(SQLModel, table=True):
+    __tablename__ = "chat_messages"
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    thread_id: int = Field(foreign_key="chat_threads.id", index=True)
+    role: str = Field(max_length=20)
+    content: str
+    step_id: Optional[int] = Field(default=None, foreign_key="project_steps.id")
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))

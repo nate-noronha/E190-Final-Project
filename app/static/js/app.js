@@ -136,6 +136,25 @@
   let diagramRenderCounter = 0;
   let lastRenderedDiagramCode = "";
 
+  // Phase 5 Forkable Multi-Path Chat State & DOM Elements
+  const chatBranchNav = document.getElementById("chat-branch-nav");
+  const chatBranchList = document.getElementById("chat-branch-list");
+  const btnNewForkFromTip = document.getElementById("btn-new-fork-from-tip");
+  const chatBranchContext = document.getElementById("chat-branch-context");
+  const forkChatModal = document.getElementById("fork-chat-modal");
+  const forkChatForm = document.getElementById("fork-chat-form");
+  const forkModalHint = document.getElementById("fork-modal-hint");
+  const forkLabelInput = document.getElementById("fork-label-input");
+  const forkSubsystemSelect = document.getElementById("fork-subsystem-select");
+  const forkErrorMsg = document.getElementById("fork-error-msg");
+  const btnForkCancel = document.getElementById("btn-fork-cancel");
+  const btnForkSubmit = document.getElementById("btn-fork-submit");
+
+  let projectThreads = [];
+  let activeThreadId = null;
+  let activeThread = null;
+  let pendingForkMessageId = null;
+
   // Auth & Account DOM Elements
   const btnOpenAuth = document.getElementById("btn-open-auth");
   const accountUserLabel = document.getElementById("account-user-label");
@@ -537,6 +556,7 @@
     renderBOMTable(preset.bom_items);
     renderPlanOverview(currentProject);
     setWorkspaceStage("plan");
+    resetChatBranchesUI();
 
     chatHistory = [];
     if (chatThreadList) {
@@ -579,16 +599,7 @@
         setWorkspaceStage("discovery");
       }
 
-      chatHistory = [];
-      if (chatThreadList) {
-        chatThreadList.innerHTML = "";
-        appendChatMessage(
-          "model",
-          cachedSteps.length > 0
-            ? `Loaded project "${proj.title}" (#${proj.id}) with ${cachedSteps.length} manufacturing operations.`
-            : `Loaded draft vision "${proj.title}" (#${proj.id}). Add notes or click "Generate Full Plan" above.`
-        );
-      }
+      await loadProjectThreads(proj.id);
     } catch (err) {
       console.warn("Could not load project:", err);
     }
@@ -639,6 +650,7 @@
     discoveryChatAnswers = [];
     chatHistory = [];
     lastRenderedDiagramCode = "";
+    resetChatBranchesUI();
     if (stepsList) stepsList.innerHTML = "";
     if (discoveryQuestionsList) discoveryQuestionsList.innerHTML = "";
     if (discoveryExtraNotes) discoveryExtraNotes.value = "";
@@ -930,6 +942,7 @@
     chatHistory = [];
     lastFailedChatPayload = null;
     lastRenderedDiagramCode = "";
+    resetChatBranchesUI();
 
     const historyEl =
       typeof projectsHistoryList !== "undefined"
@@ -1675,6 +1688,7 @@
       cachedSteps = [];
       discoveryChatAnswers = [];
       chatHistory = [];
+      resetChatBranchesUI();
 
       if (topbarProjectTitle) topbarProjectTitle.textContent = data.project.title;
       upsertProjectInSidebar(data.project);
@@ -1758,6 +1772,7 @@
       renderBOMTable(proj.bom_items || []);
       renderPlanOverview(proj);
       setWorkspaceStage("plan");
+      await loadProjectThreads(proj.id);
 
       appendChatMessage(
         "model",
@@ -1848,6 +1863,291 @@
       await persistCurrentStepOrder(currentStepOrder);
     } else {
       renderBuildModeStep();
+    }
+  });
+
+  /* ==========================================================================
+     10D. PHASE 5: FORKABLE MULTI-PATH CHAT BRANCHES
+     ========================================================================== */
+  function formatSubsystemEmoji(sub) {
+    const key = String(sub || "").toLowerCase();
+    if (key === "electrical") return "⚡";
+    if (key === "mechanical") return "⚙";
+    if (key === "firmware") return "💻";
+    if (key === "assembly") return "🔧";
+    if (key === "aesthetic") return "🎨";
+    return "🌿";
+  }
+
+  function resetChatBranchesUI() {
+    projectThreads = [];
+    activeThreadId = null;
+    activeThread = null;
+    pendingForkMessageId = null;
+    if (chatBranchList) chatBranchList.innerHTML = "";
+    chatBranchNav?.setAttribute("hidden", "");
+    chatBranchContext?.setAttribute("hidden", "");
+  }
+
+  function renderBranchBar() {
+    if (!chatBranchNav || !chatBranchList) return;
+    if (!currentProjectId || !Array.isArray(projectThreads) || projectThreads.length === 0) {
+      chatBranchNav.setAttribute("hidden", "");
+      chatBranchContext?.setAttribute("hidden", "");
+      return;
+    }
+
+    chatBranchNav.removeAttribute("hidden");
+    chatBranchList.innerHTML = "";
+
+    projectThreads.forEach((t) => {
+      const li = document.createElement("li");
+      li.className = "branch-pill-item";
+      const isActive = t.id === activeThreadId;
+      const icon = t.parent_thread_id ? formatSubsystemEmoji(t.subsystem_focus) : "💬";
+      li.innerHTML = `
+        <button type="button" class="branch-pill-btn ${isActive ? "active" : ""}" data-thread-id="${escapeHtml(String(t.id))}" ${isActive ? 'aria-current="true"' : ""}>
+          <span>${escapeHtml(icon)}</span>
+          <span>${escapeHtml(t.label)}</span>
+          <kbd class="branch-pill-count">${escapeHtml(String(t.message_count ?? 0))}</kbd>
+        </button>
+      `;
+      chatBranchList.appendChild(li);
+    });
+
+    if (chatBranchContext) {
+      if (activeThread && activeThread.parent_thread_id) {
+        const focusLabel = activeThread.subsystem_focus
+          ? ` • Focus: ${String(activeThread.subsystem_focus).toUpperCase()}`
+          : "";
+        chatBranchContext.textContent = `Branch: ${activeThread.label}${focusLabel}`;
+        chatBranchContext.removeAttribute("hidden");
+      } else {
+        chatBranchContext.textContent = "";
+        chatBranchContext.setAttribute("hidden", "");
+      }
+    }
+  }
+
+  async function selectThread(threadId) {
+    if (!threadId) return;
+    try {
+      const res = await fetch(`/api/threads/${threadId}/messages`, {
+        headers: { Accept: "application/json" },
+        credentials: "same-origin",
+      });
+      if (!res.ok) return;
+
+      const detail = await res.json();
+      activeThread = detail.thread;
+      activeThreadId = detail.thread.id;
+
+      const idx = projectThreads.findIndex((t) => t.id === activeThread.id);
+      if (idx >= 0) {
+        projectThreads[idx] = activeThread;
+      }
+      renderBranchBar();
+
+      const msgs = Array.isArray(detail.messages) ? detail.messages : [];
+      chatHistory = msgs.map((m) => ({ role: m.role, content: m.content }));
+
+      if (chatThreadList) {
+        chatThreadList.innerHTML = "";
+        if (msgs.length === 0) {
+          const branchMsg = activeThread.parent_thread_id
+            ? `Forked branch "${activeThread.label}" is ready.${activeThread.subsystem_focus ? ` Focused on ${String(activeThread.subsystem_focus).toUpperCase()}.` : ""} Ask your follow-up question below.`
+            : `Loaded workspace thread for "${currentProject?.title || "your project"}". Ask any question below or fork a branch to explore a specific discipline.`;
+          appendChatMessage("model", branchMsg, { skipScroll: true });
+        } else {
+          let insertedDivider = false;
+          const hasInherited = msgs.some((m) => Boolean(m.is_inherited));
+          msgs.forEach((m) => {
+            if (hasInherited && !m.is_inherited && !insertedDivider) {
+              insertedDivider = true;
+              const divLi = document.createElement("li");
+              divLi.className = "chat-fork-divider";
+              divLi.setAttribute("role", "separator");
+              divLi.innerHTML = `<span>Forked into ${escapeHtml(activeThread.label)}</span>`;
+              chatThreadList.appendChild(divLi);
+            }
+            appendChatMessage(m.role, m.content, {
+              messageId: m.id,
+              isInherited: Boolean(m.is_inherited),
+              skipScroll: true,
+            });
+          });
+          if (hasInherited && !insertedDivider) {
+            const divLi = document.createElement("li");
+            divLi.className = "chat-fork-divider";
+            divLi.setAttribute("role", "separator");
+            divLi.innerHTML = `<span>Forked into ${escapeHtml(activeThread.label)} — ask below</span>`;
+            chatThreadList.appendChild(divLi);
+          }
+        }
+      }
+    } catch (err) {
+      console.warn("Could not load thread messages:", err);
+    }
+  }
+
+  async function loadProjectThreads(projectId, preferredThreadId = null) {
+    if (!projectId) {
+      resetChatBranchesUI();
+      return;
+    }
+    try {
+      const res = await fetch(`/api/projects/${projectId}/threads`, {
+        headers: { Accept: "application/json" },
+        credentials: "same-origin",
+      });
+      if (!res.ok) return;
+      const list = await res.json();
+      projectThreads = Array.isArray(list) ? list : [];
+      if (projectThreads.length === 0) {
+        resetChatBranchesUI();
+        return;
+      }
+      const target =
+        preferredThreadId && projectThreads.some((t) => t.id === preferredThreadId)
+          ? preferredThreadId
+          : projectThreads[0].id;
+      await selectThread(target);
+    } catch (err) {
+      console.warn("Could not load project chat threads:", err);
+    }
+  }
+
+  function openForkModal(messageId = null) {
+    if (!activeThreadId) return;
+    pendingForkMessageId = messageId;
+    if (forkModalHint) {
+      forkModalHint.textContent = messageId
+        ? "Branch from the selected message to ask questions along a focused path."
+        : "Branch from the current point in this conversation.";
+    }
+    if (forkErrorMsg) {
+      forkErrorMsg.textContent = "";
+      forkErrorMsg.setAttribute("hidden", "");
+    }
+    if (forkLabelInput) forkLabelInput.value = "";
+    if (forkSubsystemSelect) {
+      const activeStep =
+        workspaceStage === "build" && Array.isArray(cachedSteps)
+          ? cachedSteps[currentStepOrder - 1]
+          : null;
+      forkSubsystemSelect.value = activeStep?.subsystem ? String(activeStep.subsystem).toLowerCase() : "";
+    }
+
+    if (forkChatModal && typeof forkChatModal.showModal === "function") {
+      if (!forkChatModal.open) forkChatModal.showModal();
+    } else {
+      forkChatModal?.setAttribute("open", "");
+    }
+  }
+
+  function closeForkModal() {
+    if (forkChatModal && typeof forkChatModal.close === "function" && forkChatModal.open) {
+      forkChatModal.close();
+    } else {
+      forkChatModal?.removeAttribute("open");
+    }
+    forkChatForm?.reset();
+    pendingForkMessageId = null;
+    if (forkErrorMsg) {
+      forkErrorMsg.textContent = "";
+      forkErrorMsg.setAttribute("hidden", "");
+    }
+  }
+
+  function attachForkButtonToMessageEl(li, messageId) {
+    if (!li || messageId == null) return;
+    const meta = li.querySelector(".chat-meta");
+    if (!meta || meta.querySelector(".btn-fork-message")) return;
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "btn-fork-message";
+    btn.dataset.messageId = String(messageId);
+    btn.title = "Fork conversation from this message";
+    btn.textContent = "⌥ Fork from here";
+    meta.appendChild(btn);
+  }
+
+  chatBranchList?.addEventListener("click", (e) => {
+    const btn = e.target.closest(".branch-pill-btn");
+    if (!btn) return;
+    const tid = Number(btn.dataset.threadId);
+    if (tid && tid !== activeThreadId) {
+      selectThread(tid);
+    }
+  });
+
+  btnNewForkFromTip?.addEventListener("click", () => {
+    openForkModal(null);
+  });
+
+  chatThreadList?.addEventListener("click", (e) => {
+    const forkBtn = e.target.closest(".btn-fork-message");
+    if (!forkBtn) return;
+    const mid = Number(forkBtn.dataset.messageId);
+    openForkModal(Number.isInteger(mid) ? mid : null);
+  });
+
+  btnForkCancel?.addEventListener("click", () => closeForkModal());
+
+  forkChatForm?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (!activeThreadId) return;
+
+    if (forkErrorMsg) {
+      forkErrorMsg.textContent = "";
+      forkErrorMsg.setAttribute("hidden", "");
+    }
+
+    const label = (forkLabelInput?.value || "").trim() || null;
+    const subsystem = (forkSubsystemSelect?.value || "").trim() || null;
+    const activeStep =
+      workspaceStage === "build" && Array.isArray(cachedSteps)
+        ? cachedSteps[currentStepOrder - 1]
+        : null;
+    const stepId =
+      activeStep && Number.isInteger(Number(activeStep.id)) ? Number(activeStep.id) : null;
+
+    if (btnForkSubmit) btnForkSubmit.disabled = true;
+    try {
+      const res = await fetch(`/api/threads/${activeThreadId}/fork`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
+        credentials: "same-origin",
+        body: JSON.stringify({
+          fork_from_message_id: pendingForkMessageId,
+          label,
+          subsystem_focus: subsystem,
+          step_id: stepId,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        if (forkErrorMsg) {
+          forkErrorMsg.textContent = data?.detail || "Could not create chat branch.";
+          forkErrorMsg.removeAttribute("hidden");
+        }
+        return;
+      }
+      closeForkModal();
+      if (data?.thread) {
+        projectThreads.push(data.thread);
+        await selectThread(data.thread.id);
+      }
+    } catch (err) {
+      if (forkErrorMsg) {
+        forkErrorMsg.textContent = "Network error while forking branch.";
+        forkErrorMsg.removeAttribute("hidden");
+      }
+    } finally {
+      if (btnForkSubmit) btnForkSubmit.disabled = false;
     }
   });
 
@@ -2016,28 +2316,41 @@
     return parts.join("") || `<p class="chat-text"></p>`;
   }
 
-  function appendChatMessage(role, text) {
-    if (!chatThreadList) return;
+  function appendChatMessage(role, text, options = {}) {
+    if (!chatThreadList) return null;
     const isUser = role === "user";
+    const { messageId = null, isInherited = false, skipScroll = false } = options;
 
     const li = document.createElement("li");
-    li.className = `chat-message ${isUser ? "chat-user" : "chat-model"}`;
+    li.className = `chat-message ${isUser ? "chat-user" : "chat-model"}${isInherited ? " chat-message-inherited" : ""}`;
+    if (messageId != null) {
+      li.dataset.messageId = String(messageId);
+    }
 
     const authorLabel = isUser ? "[STUDENT]" : "[ASSISTANT • GEMINI 2.0]";
     const timeLabel = formatTime();
+    const inheritedTagHtml = isInherited ? `<span class="chat-inherited-tag">[INHERITED]</span>` : "";
 
     li.innerHTML = `
       <article class="chat-bubble">
         <header class="chat-meta">
           <strong class="chat-author">${escapeHtml(authorLabel)}</strong>
           <time class="chat-time">${escapeHtml(timeLabel)}</time>
+          ${inheritedTagHtml}
         </header>
         ${isUser ? `<p class="chat-text">${escapeHtml(text)}</p>` : renderRichChatText(text)}
       </article>
     `;
 
+    if (messageId != null) {
+      attachForkButtonToMessageEl(li, messageId);
+    }
+
     chatThreadList.appendChild(li);
-    li.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    if (!skipScroll) {
+      li.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+    return li;
   }
 
   async function handleChatSubmit() {
@@ -2101,7 +2414,27 @@
       }
     }
 
-    appendChatMessage("user", message);
+    if (currentProjectId && !activeThreadId) {
+      try {
+        const tRes = await fetch(`/api/projects/${currentProjectId}/threads`, {
+          headers: { Accept: "application/json" },
+          credentials: "same-origin",
+        });
+        if (tRes.ok) {
+          const tList = await tRes.json();
+          if (Array.isArray(tList) && tList.length > 0) {
+            projectThreads = tList;
+            activeThread = tList[0];
+            activeThreadId = tList[0].id;
+            renderBranchBar();
+          }
+        }
+      } catch (err) {
+        console.warn("Could not initialize chat thread:", err);
+      }
+    }
+
+    const userBubbleLi = appendChatMessage("user", message);
     if (chatInput) chatInput.value = "";
 
     if (btnSendChat) btnSendChat.disabled = true;
@@ -2127,15 +2460,18 @@
     if (chatActionStatus) chatActionStatus.textContent = "Gemini analyzing tooling parameters and physical constraints...";
 
     try {
-      const chatPayload = {
-        message: message,
-        history: chatHistory,
-      };
+      const useThreadApi = Boolean(activeThreadId);
+      const endpoint = useThreadApi
+        ? `/api/threads/${activeThreadId}/messages`
+        : `/api/projects/${currentProjectId}/chat`;
+      const chatPayload = useThreadApi
+        ? { message }
+        : { message, history: chatHistory };
       if (activeStep && Number.isInteger(Number(activeStep.id))) {
         chatPayload.step_id = Number(activeStep.id);
       }
 
-      const response = await fetch(`/api/projects/${currentProjectId}/chat`, {
+      const response = await fetch(endpoint, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -2153,7 +2489,19 @@
         chatHistory.push({ role: "user", content: message });
         chatHistory.push({ role: "model", content: reply });
 
-        appendChatMessage("model", reply);
+        if (useThreadApi) {
+          attachForkButtonToMessageEl(userBubbleLi, data.user_message?.id);
+          appendChatMessage("model", reply, { messageId: data.assistant_message?.id });
+          if (data.thread) {
+            activeThread = data.thread;
+            const tIdx = projectThreads.findIndex((t) => t.id === data.thread.id);
+            if (tIdx >= 0) projectThreads[tIdx] = data.thread;
+            renderBranchBar();
+          }
+        } else {
+          appendChatMessage("model", reply);
+        }
+
         if (chatStatusBadge) {
           chatStatusBadge.textContent = activeStep
             ? `[SCOPED TO STEP ${currentStepOrder}]`

@@ -8,8 +8,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Righteous&family=Lexend:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/css/style.css?v=12">
-  <script src="/static/js/app.js?v=12" defer></script>
+  <link rel="stylesheet" href="/static/css/style.css?v=13">
+  <script src="/static/js/app.js?v=13" defer></script>
 </head>
 <body class="app-shell">
 
@@ -248,6 +248,13 @@
           <h3 class="subhead-title">CONVERSATIONAL FABRICATION ASSISTANT</h3>
           <span class="subhead-badge" id="chat-status-badge">[STATUS: READY]</span>
         </header>
+
+        <!-- Chat Branch Switcher Strip (Phase 5 — Zero Divs) -->
+        <nav id="chat-branch-nav" class="chat-branch-nav" aria-label="Chat Conversation Branches" hidden>
+          <ul id="chat-branch-list" class="chat-branch-list"></ul>
+          <button type="button" id="btn-new-fork-from-tip" class="btn-fork-branch" title="Fork a new conversation path from here">&#9741; Fork Chat</button>
+        </nav>
+        <p id="chat-branch-context" class="chat-branch-context" hidden></p>
 
         <!-- Honest Alert Box for Chat Failures -->
         <aside class="stark-alert-box chat-alert-box" id="chat-alert-box" role="alert" hidden>
@@ -707,6 +714,40 @@
       <menu class="auth-modal-actions">
         <button type="button" id="btn-auth-cancel" class="btn-action-cancel">Cancel</button>
         <button type="submit" id="btn-auth-submit" class="btn-action-primary">Sign In</button>
+      </menu>
+    </form>
+  </dialog>
+
+  <!-- NATIVE FORK CHAT MODAL (ZERO DIVS) -->
+  <dialog id="fork-chat-modal" class="stark-dialog fork-dialog" aria-labelledby="fork-modal-title">
+    <form id="fork-chat-form" class="dialog-form" onsubmit="return false;">
+      <header class="auth-modal-header">
+        <h2 id="fork-modal-title" class="auth-modal-title">Fork Conversation Path</h2>
+        <p id="fork-modal-hint" class="auth-modal-hint">Branch from this point to explore a separate subsystem or design angle.</p>
+      </header>
+
+      <section class="auth-field-group">
+        <label for="fork-label-input" class="auth-label">Branch Label (Optional)</label>
+        <input type="text" id="fork-label-input" class="auth-input" placeholder="e.g., Electrical Power Tradeoffs" maxlength="120">
+      </section>
+
+      <section class="auth-field-group">
+        <label for="fork-subsystem-select" class="auth-label">Subsystem Focus Lens</label>
+        <select id="fork-subsystem-select" class="stark-select">
+          <option value="">General (All Subsystems)</option>
+          <option value="electrical">Electrical</option>
+          <option value="mechanical">Mechanical</option>
+          <option value="firmware">Firmware</option>
+          <option value="assembly">Assembly</option>
+          <option value="aesthetic">Aesthetic</option>
+        </select>
+      </section>
+
+      <p id="fork-error-msg" class="auth-error-msg" role="alert" hidden></p>
+
+      <menu class="auth-modal-actions">
+        <button type="button" id="btn-fork-cancel" class="btn-action-cancel">Cancel</button>
+        <button type="submit" id="btn-fork-submit" class="btn-action-primary">Create Fork &rarr;</button>
       </menu>
     </form>
   </dialog>

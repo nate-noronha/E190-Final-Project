@@ -2169,7 +2169,9 @@ select:focus-visible {
 }
 
 .account-panel [hidden],
-.auth-dialog [hidden] {
+.auth-dialog [hidden],
+.fork-dialog[hidden],
+.fork-dialog [hidden] {
   display: none !important;
 }
 
@@ -2962,6 +2964,160 @@ select:focus-visible {
 }
 
 /* ==========================================================================
+   11E. PHASE 5 — FORKABLE MULTI-PATH CHAT BRANCHES
+   ========================================================================== */
+.chat-branch-nav[hidden],
+.chat-branch-context[hidden] {
+  display: none !important;
+}
+
+.chat-branch-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  padding: 0.55rem 0.7rem;
+  border-radius: var(--radius-md);
+  background-color: var(--make-surface-1);
+  border: 1px solid var(--make-surface-300);
+}
+
+.chat-branch-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  flex: 1;
+}
+
+.branch-pill-item {
+  list-style: none;
+}
+
+.branch-pill-btn {
+  min-height: var(--min-touch-target);
+  padding: 0.35rem 0.75rem;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--make-surface-300);
+  background-color: var(--make-surface-0);
+  color: var(--make-soft);
+  font-family: var(--font-sans);
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.branch-pill-btn:hover {
+  border-color: var(--make-gold);
+  color: var(--make-text);
+}
+
+.branch-pill-btn.active {
+  background-color: var(--make-gold);
+  border-color: var(--make-gold);
+  color: #000000;
+  font-weight: 700;
+}
+
+.branch-pill-count {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  opacity: 0.85;
+}
+
+.btn-fork-branch {
+  min-height: var(--min-touch-target);
+  padding: 0.35rem 0.85rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--make-gold);
+  background: transparent;
+  color: var(--make-gold);
+  font-family: var(--font-sans);
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.15s ease;
+}
+
+.btn-fork-branch:hover {
+  background-color: rgba(238, 157, 34, 0.16);
+}
+
+.chat-branch-context {
+  margin: 0;
+  padding: 0.45rem 0.75rem;
+  border-radius: var(--radius-sm);
+  border-left: 3px solid var(--make-gold);
+  background-color: rgba(238, 157, 34, 0.08);
+  font-family: var(--font-sans);
+  font-size: 0.8rem;
+  color: var(--make-soft);
+}
+
+.btn-fork-message {
+  margin-left: auto;
+  min-height: 32px;
+  padding: 0.2rem 0.55rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--make-surface-300);
+  background-color: transparent;
+  color: var(--make-soft);
+  font-family: var(--font-sans);
+  font-size: 0.72rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+}
+
+.btn-fork-message:hover {
+  border-color: var(--make-gold);
+  color: var(--make-gold);
+  background-color: rgba(238, 157, 34, 0.12);
+}
+
+.chat-message-inherited .chat-bubble {
+  opacity: 0.82;
+  border-style: dashed;
+}
+
+.chat-inherited-tag {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  color: var(--make-muted);
+}
+
+.chat-fork-divider {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  color: var(--make-gold);
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  padding: 0.35rem 0;
+}
+
+.chat-fork-divider::before,
+.chat-fork-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background-color: var(--make-surface-300);
+}
+
+/* ==========================================================================
    12. MEDIA QUERIES (DESKTOP 3-COLUMN CHATGPT WORKSPACE)
    ========================================================================== */
 
@@ -3087,6 +3243,15 @@ select:focus-visible {
 
   .external-guides-list {
     grid-template-columns: 1fr;
+  }
+
+  .chat-branch-nav {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .btn-fork-branch {
+    width: 100%;
   }
 }
 

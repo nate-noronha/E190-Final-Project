@@ -7,6 +7,8 @@ from app.models.enums import (
     SubsystemEnum,
 )
 from app.models.domain import (
+    ChatMessage,
+    ChatThread,
     InventoryItem,
     Project,
     ProjectBOMItem,
@@ -29,6 +31,8 @@ __all__ = [
     "ProjectStep",
     "InventoryItem",
     "ProjectBOMItem",
+    "ChatThread",
+    "ChatMessage",
     # Schemas / DTOs
     "UserCreate",
     "UserRead",
