@@ -160,6 +160,8 @@ class DiscoveryQuestionRead(BaseModel):
 class ProjectDiscoverResponse(BaseModel):
     project: ProjectRead
     vision_summary: str
+    detail_level: Optional[str] = None
+    experience_level: Optional[str] = None
     questions: list[DiscoveryQuestionRead]
 
 
