@@ -449,6 +449,7 @@ class GeminiService:
         history: list[dict],
         user_message: str,
         active_step=None,
+        subsystem_focus: Optional[str] = None,
     ) -> str:
         """Answer a follow-up question about a student's fabrication project.
 
@@ -460,6 +461,7 @@ class GeminiService:
                      dicts (OpenAI-compatible format).
             user_message: The student's latest question.
             active_step: Optional ProjectStep currently open in Step-by-Step Build Mode.
+            subsystem_focus: Optional subsystem focus lens for forked chat branches.
 
         Returns:
             Plain-text reply from Gemini.
@@ -508,6 +510,22 @@ class GeminiService:
                 "Prioritize helping the student complete or troubleshoot this active step cleanly.\n"
             )
 
+        focus_block = ""
+        if subsystem_focus:
+            focus_name = (
+                subsystem_focus.value
+                if hasattr(subsystem_focus, "value")
+                else str(subsystem_focus)
+            ).strip()
+            if focus_name:
+                focus_block = (
+                    "\n## Subsystem Focus Lens\n"
+                    f"The student forked this conversation branch specifically to explore the "
+                    f"{focus_name.upper()} subsystem.\n"
+                    f"Prioritize {focus_name} engineering tradeoffs, tooling, components, "
+                    "tolerances, and diagnostics while calling out handoff interfaces with other subsystems.\n"
+                )
+
         system_with_context = (
             f"{_SYSTEM_PROMPT}\n\n"
             f"## Current Project Context\n"
@@ -515,6 +533,7 @@ class GeminiService:
             f"Description: {description}\n"
             f"Steps:\n{steps_text or '(no steps generated yet)'}\n"
             f"{active_step_block}"
+            f"{focus_block}"
         )
 
         # Convert history dicts → google-genai Content objects

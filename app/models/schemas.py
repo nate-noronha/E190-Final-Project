@@ -193,6 +193,65 @@ class ProjectChatResponse(BaseModel):
     reply: str
 
 
+class ChatMessageRead(BaseModel):
+    id: int
+    thread_id: int
+    role: str
+    content: str
+    step_id: Optional[int] = None
+    is_inherited: bool = False
+    created_at: datetime
+
+    model_config = {"from_attributes": True}
+
+
+class ChatThreadRead(BaseModel):
+    id: int
+    project_id: int
+    step_id: Optional[int] = None
+    parent_thread_id: Optional[int] = None
+    fork_from_message_id: Optional[int] = None
+    label: str
+    subsystem_focus: Optional[SubsystemEnum] = None
+    created_by_user_id: Optional[int] = None
+    created_at: datetime
+    message_count: int = 0
+
+    model_config = {"from_attributes": True}
+
+
+class ChatThreadDetailResponse(BaseModel):
+    thread: ChatThreadRead
+    messages: list[ChatMessageRead]
+
+
+class ChatForkRequest(BaseModel):
+    fork_from_message_id: Optional[int] = None
+    label: Optional[str] = None
+    subsystem_focus: Optional[SubsystemEnum] = None
+    step_id: Optional[int] = None
+
+
+class ChatThreadMessageCreate(BaseModel):
+    message: str
+    step_id: Optional[int] = None
+
+    @field_validator("message")
+    @classmethod
+    def _message_non_empty(cls, value: str) -> str:
+        stripped = value.strip()
+        if not stripped:
+            raise ValueError("Message must not be blank")
+        return stripped
+
+
+class ChatThreadMessageResponse(BaseModel):
+    thread: ChatThreadRead
+    user_message: ChatMessageRead
+    assistant_message: ChatMessageRead
+    reply: str
+
+
 # ---------------------------------------------------------------------------
 # Error envelope
 # ---------------------------------------------------------------------------
