@@ -49,9 +49,9 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(
-    title="E190 Hardware & Machining Prototyping Assistant",
+    title="MAKE Hardware & Machining Prototyping Assistant",
     description=(
-        "Backend API for HMC E190 — breaks down physical engineering projects into "
+        "Backend API for Claremont Colleges students — breaks down physical engineering projects into "
         "step-by-step instructions and tracks "
         "makerspace/stockroom inventory."
     ),

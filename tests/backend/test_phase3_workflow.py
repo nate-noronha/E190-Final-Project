@@ -203,7 +203,7 @@ def test_discover_endpoint_creates_draft_and_handles_honest_errors(client):
 
     res = client.post(
         "/api/projects/discover",
-        json={"idea": "Dual-axis solar tracker for E190"},
+        json={"idea": "Dual-axis solar tracker for my dorm balcony"},
     )
     assert res.status_code == 200
     body = res.json()
