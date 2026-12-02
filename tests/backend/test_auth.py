@@ -58,7 +58,7 @@ def test_login_logout_and_auth_me_lifecycle(client):
 
     me_after_logout = client.get("/api/auth/me")
     assert me_after_logout.status_code == 200
-    assert me_after_logout.json() == {"authenticated": False, "user": None}
+    assert me_after_logout.json() == {"authenticated": False, "user": None, "auth_enabled": True}
 
     bad_pw_res = client.post(
         "/api/auth/login",
