@@ -88,7 +88,7 @@
   const discoveryForm = document.getElementById("discovery-form");
   const discoveryQuestionsList = document.getElementById("discovery-questions-list");
   const discoveryExtraNotes = document.getElementById("discovery-extra-notes");
-  const btnSkipDiscovery = document.getElementById("btn-skip-discovery");
+  const discoveryValidation = document.getElementById("discovery-validation");
   const btnGenerateFullPlan = document.getElementById("btn-generate-full-plan");
 
   const planOverviewSection = document.getElementById("plan-overview-section");
@@ -1235,7 +1235,7 @@
     if (list.length === 0) {
       const emptyItem = document.createElement("li");
       emptyItem.className = "discovery-question-item";
-      emptyItem.innerHTML = `<p class="discovery-summary">Share any constraints, dimensions, budget, or shop tool preferences below, then click <strong>Generate Full Plan</strong>.</p>`;
+      emptyItem.innerHTML = `<p class="discovery-summary">Your description already covers what the plan needs. Add anything else below if you like, then click <strong>Generate Full Plan</strong>.</p>`;
       discoveryQuestionsList.appendChild(emptyItem);
       return;
     }
@@ -1253,7 +1253,8 @@
           <kbd>${escapeHtml(category)}</kbd>
           <span>${escapeHtml(question)}</span>
         </label>
-        <textarea id="${inputId}" class="stark-textarea discovery-answer-input" rows="2" data-question="${escapeHtml(question)}" placeholder="${escapeHtml(placeholder)}"></textarea>
+        <textarea id="${inputId}" class="stark-textarea discovery-answer-input" rows="2" data-question="${escapeHtml(question)}" data-placeholder="${escapeHtml(placeholder)}" placeholder="${escapeHtml(placeholder)}"></textarea>
+        <button type="button" class="btn-discovery-idk" aria-pressed="false" aria-controls="${inputId}">I don't know</button>
       `;
       discoveryQuestionsList.appendChild(li);
     });
@@ -1264,7 +1265,7 @@
     if (discoveryQuestionsList) {
       const inputs = discoveryQuestionsList.querySelectorAll(".discovery-answer-input");
       inputs.forEach((textarea) => {
-        const ans = (textarea.value || "").trim();
+        const ans = textarea.dataset.idk === "true" ? "I don't know" : (textarea.value || "").trim();
         const q = (textarea.dataset.question || "").trim();
         if (ans) {
           chunks.push(q ? `Q: ${q}\nA: ${ans}` : ans);
@@ -1286,6 +1287,76 @@
 
     return chunks.length > 0 ? chunks.join("\n\n") : null;
   }
+
+  function setDiscoveryIdk(textarea, button, isIdk) {
+    textarea.dataset.idk = isIdk ? "true" : "false";
+    textarea.disabled = isIdk;
+    textarea.placeholder = isIdk
+      ? "Marked \"I don't know\": the plan will pick a sensible default and tell you."
+      : textarea.dataset.placeholder || "Type your answer...";
+    button.setAttribute("aria-pressed", isIdk ? "true" : "false");
+    if (isIdk) clearDiscoveryInvalid(textarea);
+  }
+
+  function clearDiscoveryInvalid(textarea) {
+    textarea.removeAttribute("aria-invalid");
+    textarea.closest(".discovery-question-item")?.classList.remove("is-unanswered");
+    if (
+      discoveryValidation &&
+      discoveryQuestionsList &&
+      !discoveryQuestionsList.querySelector(".discovery-question-item.is-unanswered")
+    ) {
+      discoveryValidation.setAttribute("hidden", "");
+    }
+  }
+
+  /** Every question must be answered or explicitly marked "I don't know". */
+  function validateDiscoveryAnswers() {
+    if (!discoveryQuestionsList) return true;
+    const missing = [];
+    discoveryQuestionsList.querySelectorAll(".discovery-answer-input").forEach((textarea) => {
+      const answered = textarea.dataset.idk === "true" || (textarea.value || "").trim() !== "";
+      const item = textarea.closest(".discovery-question-item");
+      if (answered) {
+        textarea.removeAttribute("aria-invalid");
+        item?.classList.remove("is-unanswered");
+      } else {
+        textarea.setAttribute("aria-invalid", "true");
+        item?.classList.add("is-unanswered");
+        missing.push(textarea);
+      }
+    });
+
+    if (missing.length === 0) {
+      discoveryValidation?.setAttribute("hidden", "");
+      return true;
+    }
+    if (discoveryValidation) {
+      discoveryValidation.textContent =
+        missing.length === 1
+          ? "1 question still needs an answer. Type one, or press \"I don't know\"."
+          : `${missing.length} questions still need answers. Type one, or press "I don't know".`;
+      discoveryValidation.removeAttribute("hidden");
+    }
+    missing[0].focus();
+    return false;
+  }
+
+  discoveryQuestionsList?.addEventListener("click", (e) => {
+    const button = e.target.closest(".btn-discovery-idk");
+    if (!button) return;
+    const textarea = document.getElementById(button.getAttribute("aria-controls"));
+    if (!textarea) return;
+    const nowIdk = button.getAttribute("aria-pressed") !== "true";
+    setDiscoveryIdk(textarea, button, nowIdk);
+    if (!nowIdk) textarea.focus();
+  });
+
+  discoveryQuestionsList?.addEventListener("input", (e) => {
+    if (e.target.matches(".discovery-answer-input") && e.target.value.trim()) {
+      clearDiscoveryInvalid(e.target);
+    }
+  });
 
   function renderPlanOverview(project) {
     if (!planOverviewSection || !project) return;
@@ -1710,7 +1781,9 @@
         const qCount = Array.isArray(data.questions) ? data.questions.length : 0;
         appendChatMessage(
           "model",
-          `I've put together ${qCount} clarifying questions above to narrow down "${data.project.title}". Answer any you know above (or add extra constraints in chat) and click "Generate Full Plan".`
+          qCount > 0
+            ? `I've put together ${qCount} clarifying question${qCount === 1 ? "" : "s"} above for "${data.project.title}". Answer each one (or press "I don't know"), then click "Generate Full Plan".`
+            : `Your description of "${data.project.title}" already covers what I need. Add anything else above or in chat, then click "Generate Full Plan".`
         );
       }
       discoveryStage?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -1724,13 +1797,13 @@
     }
   }
 
-  async function generateFullPlanFromDiscovery(skipAnswers = false) {
+  async function generateFullPlanFromDiscovery() {
     if (!currentProjectId) return;
     hideDiscoveryError();
+    if (!validateDiscoveryAnswers()) return;
 
-    const discoveryAnswers = skipAnswers ? null : compileDiscoveryAnswers();
+    const discoveryAnswers = compileDiscoveryAnswers();
     if (btnGenerateFullPlan) btnGenerateFullPlan.disabled = true;
-    if (btnSkipDiscovery) btnSkipDiscovery.disabled = true;
     if (chatProgress) chatProgress.removeAttribute("hidden");
 
     const loader = createThinkingLoader("Generating structured build plan & BOM", "block");
@@ -1784,17 +1857,15 @@
     } finally {
       loader.stop();
       if (btnGenerateFullPlan) btnGenerateFullPlan.disabled = false;
-      if (btnSkipDiscovery) btnSkipDiscovery.disabled = false;
       if (chatProgress) chatProgress.setAttribute("hidden", "until-found");
     }
   }
 
   discoveryForm?.addEventListener("submit", (e) => {
     e.preventDefault();
-    generateFullPlanFromDiscovery(false);
+    generateFullPlanFromDiscovery();
   });
-  btnSkipDiscovery?.addEventListener("click", () => generateFullPlanFromDiscovery(true));
-  btnRetryPlanGen?.addEventListener("click", () => generateFullPlanFromDiscovery(false));
+  btnRetryPlanGen?.addEventListener("click", () => generateFullPlanFromDiscovery());
 
   btnModePlan?.addEventListener("click", () => setWorkspaceStage("plan"));
   btnModeBuild?.addEventListener("click", () => setWorkspaceStage("build"));

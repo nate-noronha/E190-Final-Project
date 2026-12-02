@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="Harvey Mudd College E190 Hardware & Machining Prototyping Assistant. ChatGPT-style workspace styled after the HMC Makerspace (make.hmc.edu) for engineering workflows and stockroom inventory.">
-  <title>MAKE &bull; HMC E190 Prototyping Assistant</title>
+  <meta name="description" content="Hardware & Machining Prototyping Assistant for Claremont Colleges students. Turn any project idea into a step-by-step build plan using campus makerspace and stockroom resources.">
+  <title>MAKE &bull; Prototyping Assistant</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Righteous&family=Lexend:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
@@ -23,7 +23,7 @@
           <h1 class="brand-title" aria-label="MAKE">MAKE</h1>
           <p class="brand-subtitle">Prototyping Assistant</p>
         </hgroup>
-        <span class="watts-pill-tag">E190</span>
+        <span class="watts-pill-tag">5C</span>
       </section>
 
       <button type="button" id="btn-new-project" class="btn-new-project">
@@ -113,7 +113,7 @@
       <section id="welcome-hero" class="welcome-hero" aria-label="Workspace Welcome">
         <p class="hero-welcome">Welcome to</p>
         <p class="hero-wordmark" aria-hidden="true">MAKE</p>
-        <span class="watts-eyebrow-pill">Harvey Mudd College &bull; E190 Shop Co-Pilot</span>
+        <span class="watts-eyebrow-pill">Claremont Colleges &bull; Shop Co-Pilot</span>
         <h2 class="watts-hero-heading">Ready when you are.</h2>
         <p class="watts-hero-sub">Describe your hardware prototype below &mdash; Wally will ask a few clarifying questions to zero in on your vision before building your step-by-step plan.</p>
       </section>
@@ -143,8 +143,9 @@
             <textarea id="discovery-extra-notes" class="stark-textarea discovery-textarea" rows="2" placeholder="Budget, deadline, preferred campus tools, or size limits..."></textarea>
           </section>
 
+          <p id="discovery-validation" class="discovery-validation" role="alert" hidden></p>
+
           <menu class="discovery-actions">
-            <button type="button" id="btn-skip-discovery" class="btn-action-cancel">Skip &amp; Generate Plan</button>
             <button type="submit" id="btn-generate-full-plan" class="btn-action-primary btn-generate-plan">Generate Full Plan &rarr;</button>
           </menu>
         </form>
@@ -275,7 +276,7 @@
                 <strong class="chat-author">[ASSISTANT &bull; GEMINI 2.0]</strong>
                 <time class="chat-time">SYSTEM</time>
               </header>
-              <p class="chat-text">Welcome to the E190 Prototyping Assistant. Describe a new build or ask specific questions in the prompt bar below, or click "Subsystems &amp; Shop Tools" in the top-right to inspect BOM parts, Campus Stockroom inventory, or 3D CAD.</p>
+              <p class="chat-text">Welcome to the MAKE Prototyping Assistant. Describe a new build or ask specific questions in the prompt bar below, or click "Subsystems &amp; Shop Tools" in the top-right to inspect BOM parts, Campus Stockroom inventory, or 3D CAD.</p>
             </article>
           </li>
         </ul>

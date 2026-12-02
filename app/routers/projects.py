@@ -213,8 +213,9 @@ def discover_project(
     current_user: Optional[User] = Depends(get_optional_current_user),
 ):
     """
-    Stage 1 explicit user-triggered endpoint: ask 3-5 clarifying questions about
-    a student's initial hardware idea before full build-plan generation.
+    Stage 1 explicit user-triggered endpoint: ask clarifying questions, tailored to
+    the idea's detail and the user's apparent experience, before full build-plan
+    generation.
     """
     owner_id = current_user.id if current_user is not None else payload.student_id
     if owner_id is None:
@@ -258,6 +259,8 @@ def discover_project(
     return ProjectDiscoverResponse(
         project=_load_project_read(project, session),
         vision_summary=discovery.vision_summary,
+        detail_level=discovery.detail_level,
+        experience_level=discovery.experience_level,
         questions=[DiscoveryQuestionRead(**q.model_dump()) for q in discovery.questions],
     )
 

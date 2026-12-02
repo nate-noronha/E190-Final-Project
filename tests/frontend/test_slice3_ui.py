@@ -467,7 +467,7 @@ def test_phase3_discovery_plan_and_build_mode_elements():
         "discovery-stage",
         "discovery-form",
         "discovery-questions-list",
-        "btn-skip-discovery",
+        "discovery-validation",
         "btn-generate-full-plan",
         "plan-overview-section",
         "btn-start-build-mode",
@@ -496,6 +496,12 @@ def test_phase3_discovery_plan_and_build_mode_elements():
     assert "/api/projects/discover" in js
     assert "/progress" in js
     assert "step_id" in js
+    # Skip was removed: every question must be answered or marked "I don't know".
+    assert "btn-skip-discovery" not in content
+    assert "btn-skip-discovery" not in js
+    assert "btn-discovery-idk" in js
+    assert "validateDiscoveryAnswers" in js
+    assert ".btn-discovery-idk" in css
 
 
 def test_phase4_block_diagram_and_external_guides_elements():

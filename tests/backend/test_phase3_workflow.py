@@ -203,7 +203,7 @@ def test_discover_endpoint_creates_draft_and_handles_honest_errors(client):
 
     res = client.post(
         "/api/projects/discover",
-        json={"idea": "Dual-axis solar tracker for E190"},
+        json={"idea": "Dual-axis solar tracker for my dorm balcony"},
     )
     assert res.status_code == 200
     body = res.json()
@@ -418,3 +418,42 @@ def test_init_db_idempotent_phase3_projects_migration(tmp_path):
         else:
             os.environ.pop("DATABASE_URL", None)
         reset_engine()
+
+
+def test_discover_returns_level_assessment_and_allows_zero_questions(client):
+    """A highly detailed idea may need no questions; assessment fields pass through."""
+    _register_and_login(client, "Expert Student", "expert@hmc.edu")
+
+    mock_svc = MagicMock(spec=GeminiService)
+    mock_svc.generate_discovery_questions.return_value = GeminiDiscoveryOutput(
+        project_title="6061 Rotary Indexer",
+        vision_summary="A 24-position indexer milled from 6061 with a NEMA 17 drive.",
+        detail_level="detailed",
+        experience_level="advanced",
+        questions=[],
+    )
+    app.dependency_overrides[get_gemini_service] = lambda: mock_svc
+
+    res = client.post(
+        "/api/projects/discover",
+        json={"idea": "24-position rotary indexer, 6061-T6 body, NEMA 17 via 5:1 GT2, +/-0.05 mm"},
+    )
+    assert res.status_code == 200
+    body = res.json()
+    assert body["detail_level"] == "detailed"
+    assert body["experience_level"] == "advanced"
+    assert body["questions"] == []
+
+
+def test_discovery_prompt_adapts_to_user_and_avoids_redundant_questions():
+    prompt = gemini_mod._DISCOVERY_SYSTEM_PROMPT
+    assert "3 to 5" not in prompt
+    assert "NEVER ask about anything the idea already answers" in prompt
+    for level in ("beginner", "intermediate", "advanced", "sparse", "moderate", "detailed"):
+        assert level in prompt
+    # Level assessment must be generated before the questions.
+    fields = list(GeminiDiscoveryOutput.model_fields)
+    assert fields.index("experience_level") < fields.index("questions")
+    assert fields.index("detail_level") < fields.index("questions")
+    # Plan prompt explains how to handle "I don't know" answers.
+    assert "I don't know" in gemini_mod._SYSTEM_PROMPT
