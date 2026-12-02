@@ -3118,6 +3118,260 @@ select:focus-visible {
 }
 
 /* ==========================================================================
+   11F. PHASE 6 — MOTIVATION PROGRESS BAR & GROUP TEAM COLLABORATION
+   ========================================================================== */
+.project-progress-strip[hidden],
+.team-invite-bar[hidden],
+.team-form[hidden],
+.step-assign-select[hidden],
+.build-my-steps-empty[hidden],
+#team-action-status[hidden] {
+  display: none !important;
+}
+
+.project-progress-strip {
+  flex-shrink: 0;
+  padding: 0.65rem 1rem 0.7rem 1rem;
+  border-bottom: 1px solid var(--make-surface-300);
+  background-color: var(--make-surface-0);
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.progress-strip-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.progress-strip-label {
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  color: var(--make-text);
+}
+
+.progress-strip-cheer {
+  font-family: var(--font-sans);
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--make-gold);
+}
+
+.motivation-progress {
+  width: 100%;
+  height: 0.5rem;
+}
+
+.progress-subsystem-minis {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.subsystem-mini-pill {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 0.2rem 0.55rem;
+  border-radius: var(--radius-pill);
+  background-color: var(--make-surface-100);
+  border: 1px solid var(--make-surface-300);
+  color: var(--make-soft);
+}
+
+.subsystem-mini-pill.is-complete {
+  border-color: var(--make-success);
+  background-color: rgba(16, 180, 109, 0.16);
+  color: var(--make-success-bright);
+}
+
+.build-step-scope-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  padding: 0.18rem;
+  border-radius: var(--radius-md);
+  background-color: var(--make-surface-0);
+  border: 1px solid var(--make-surface-300);
+}
+
+.scope-toggle-btn {
+  min-height: var(--min-touch-target);
+  padding: 0.35rem 0.75rem;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--make-soft);
+  font-family: var(--font-sans);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.scope-toggle-btn.active {
+  background-color: var(--make-gold);
+  color: #000000;
+  font-weight: 700;
+}
+
+.active-step-assignment-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  padding: 0.5rem 0.7rem;
+  border-radius: var(--radius-sm);
+  background-color: var(--make-surface-0);
+  border: 1px solid var(--make-surface-300);
+}
+
+.step-assignee-pill {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--make-gold);
+}
+
+.step-assign-select,
+.step-card-assign-select,
+.team-subsystem-select {
+  min-height: var(--min-touch-target);
+  padding: 0.35rem 0.65rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--make-surface-300);
+  background-color: var(--make-surface-100);
+  color: var(--make-text);
+  font-family: var(--font-sans);
+  font-size: 0.82rem;
+}
+
+.build-my-steps-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.65rem;
+  padding: 0.9rem;
+  border-radius: var(--radius-md);
+  border: 1px dashed var(--make-surface-300);
+  background-color: var(--make-surface-0);
+  font-size: 0.88rem;
+  color: var(--make-soft);
+}
+
+.drawer-team-section {
+  margin-top: 1.25rem;
+  margin-bottom: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.team-invite-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.6rem 0.8rem;
+  border-radius: var(--radius-md);
+  background-color: var(--make-surface-0);
+  border: 1px solid var(--make-gold);
+}
+
+.team-code-label {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--make-soft);
+}
+
+.team-code-label code {
+  color: var(--make-gold);
+  font-size: 0.9rem;
+  letter-spacing: 0.08em;
+}
+
+.team-members-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.team-member-item {
+  list-style: none;
+}
+
+.team-member-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.75rem;
+  border-radius: var(--radius-md);
+  background-color: var(--make-surface-0);
+  border: 1px solid var(--make-surface-300);
+}
+
+.team-member-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.84rem;
+}
+
+.team-member-meta small {
+  color: var(--make-muted);
+  word-break: break-all;
+}
+
+.team-member-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.team-subsystem-select {
+  flex: 1;
+}
+
+.btn-remove-member {
+  min-height: var(--min-touch-target);
+  padding: 0.35rem 0.7rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--make-danger);
+  background: transparent;
+  color: #ffb8b7;
+  font-family: var(--font-sans);
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.btn-remove-member:hover {
+  background-color: rgba(198, 43, 41, 0.25);
+}
+
+.team-form {
+  width: 100%;
+}
+
+.team-fieldset {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+/* ==========================================================================
    12. MEDIA QUERIES (DESKTOP 3-COLUMN CHATGPT WORKSPACE)
    ========================================================================== */
 
@@ -3252,6 +3506,24 @@ select:focus-visible {
 
   .btn-fork-branch {
     width: 100%;
+  }
+
+  .build-step-scope-nav {
+    width: 100%;
+  }
+
+  .scope-toggle-btn {
+    flex: 1;
+  }
+
+  .team-invite-bar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .team-invite-form .stark-input,
+  .team-join-form .stark-input {
+    font-size: 16px;
   }
 }
 

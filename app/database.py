@@ -102,10 +102,22 @@ def init_db():
             migrations.append(
                 "ALTER TABLE projects ADD COLUMN external_guides_json TEXT"
             )
+        if "invite_code" not in project_cols:
+            migrations.append(
+                "ALTER TABLE projects ADD COLUMN invite_code VARCHAR(16)"
+            )
         if migrations:
             with engine.begin() as conn:
                 for ddl in migrations:
                     conn.execute(text(ddl))
+
+    if "project_steps" in table_names:
+        step_cols = {col["name"] for col in inspector.get_columns("project_steps")}
+        if "assigned_to_user_id" not in step_cols:
+            with engine.begin() as conn:
+                conn.execute(
+                    text("ALTER TABLE project_steps ADD COLUMN assigned_to_user_id INTEGER")
+                )
 
 
 def get_session() -> Generator[Session, None, None]:

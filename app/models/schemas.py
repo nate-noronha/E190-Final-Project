@@ -94,6 +94,8 @@ class ProjectStepRead(BaseModel):
     requires_steward_signoff: bool
     safety_notes: Optional[str] = None
     is_completed: bool
+    assigned_to_user_id: Optional[int] = None
+    assigned_to_name: Optional[str] = None
     safety_approved_by: Optional[int] = None
     safety_approved_at: Optional[datetime] = None
 
@@ -108,6 +110,19 @@ class ProjectBOMItemRead(BaseModel):
     source_status: BOMSourceStatusEnum
     inventory_item_id: Optional[int] = None
     external_purchase_note: Optional[str] = None
+
+    model_config = {"from_attributes": True}
+
+
+class ProjectMemberRead(BaseModel):
+    id: int
+    project_id: int
+    user_id: int
+    name: str
+    email: str
+    assigned_subsystem: Optional[SubsystemEnum] = None
+    role: str
+    joined_at: datetime
 
     model_config = {"from_attributes": True}
 
@@ -130,6 +145,8 @@ class ProjectRead(BaseModel):
     current_step_order: int = 1
     block_diagram_mermaid: Optional[str] = None
     external_guides: list[ExternalGuideRead] = []
+    invite_code: Optional[str] = None
+    members: list[ProjectMemberRead] = []
     created_at: datetime
     steps: list[ProjectStepRead] = []
     bom_items: list[ProjectBOMItemRead] = []
@@ -271,6 +288,39 @@ class ErrorResponse(BaseModel):
 class StepCompleteToggle(BaseModel):
     student_id: int
     is_completed: bool
+
+
+class StepAssignRequest(BaseModel):
+    assigned_to_user_id: Optional[int] = None
+
+
+# ---------------------------------------------------------------------------
+# Group Team DTOs (Phase 6)
+# ---------------------------------------------------------------------------
+
+
+class ProjectMemberAddRequest(BaseModel):
+    email: Optional[str] = None
+    invite_code: Optional[str] = None
+    assigned_subsystem: Optional[SubsystemEnum] = None
+
+
+class ProjectMemberUpdateRequest(BaseModel):
+    assigned_subsystem: Optional[SubsystemEnum] = None
+    auto_assign_steps: bool = True
+
+
+class ProjectJoinByCodeRequest(BaseModel):
+    invite_code: str
+    assigned_subsystem: Optional[SubsystemEnum] = None
+
+    @field_validator("invite_code")
+    @classmethod
+    def _clean_code(cls, value: str) -> str:
+        stripped = value.strip().upper()
+        if not stripped:
+            raise ValueError("invite_code must not be blank")
+        return stripped
 
 
 # ---------------------------------------------------------------------------

@@ -155,6 +155,41 @@
   let activeThread = null;
   let pendingForkMessageId = null;
 
+  // Phase 6 Group Projects, Ownership & Motivation Progress DOM Elements
+  const projectProgressStrip = document.getElementById("project-progress-strip");
+  const progressStripLabel = document.getElementById("progress-strip-label");
+  const progressStripCheer = document.getElementById("progress-strip-cheer");
+  const projectMotivationProgress = document.getElementById("project-motivation-progress");
+  const progressSubsystemMinis = document.getElementById("progress-subsystem-minis");
+  const btnOpenTeamDrawer = document.getElementById("btn-open-team-drawer");
+
+  const buildStepScopeNav = document.getElementById("build-step-scope-nav");
+  const btnScopeAllSteps = document.getElementById("btn-scope-all-steps");
+  const btnScopeMySteps = document.getElementById("btn-scope-my-steps");
+  const activeStepAssignmentRow = document.getElementById("active-step-assignment-row");
+  const activeStepAssignee = document.getElementById("active-step-assignee");
+  const activeStepAssignSelect = document.getElementById("active-step-assign-select");
+  const buildMyStepsEmpty = document.getElementById("build-my-steps-empty");
+  const btnResetStepScope = document.getElementById("btn-reset-step-scope");
+
+  const drawerTeamSection = document.getElementById("drawer-team-section");
+  const teamCountBadge = document.getElementById("team-count-badge");
+  const teamInviteBar = document.getElementById("team-invite-bar");
+  const teamInviteCode = document.getElementById("team-invite-code");
+  const btnCopyInviteCode = document.getElementById("btn-copy-invite-code");
+  const teamMembersList = document.getElementById("team-members-list");
+  const teamInviteForm = document.getElementById("team-invite-form");
+  const teamInviteEmail = document.getElementById("team-invite-email");
+  const teamInviteSubsystem = document.getElementById("team-invite-subsystem");
+  const btnInviteMember = document.getElementById("btn-invite-member");
+  const teamJoinForm = document.getElementById("team-join-form");
+  const teamJoinCodeInput = document.getElementById("team-join-code-input");
+  const teamJoinSubsystem = document.getElementById("team-join-subsystem");
+  const btnJoinProjectCode = document.getElementById("btn-join-project-code");
+  const teamActionStatus = document.getElementById("team-action-status");
+
+  let buildStepScope = "all";
+
   // Auth & Account DOM Elements
   const btnOpenAuth = document.getElementById("btn-open-auth");
   const accountUserLabel = document.getElementById("account-user-label");
@@ -548,6 +583,7 @@
     };
     currentStepOrder = 1;
     discoveryChatAnswers = [];
+    buildStepScope = "all";
     markActiveProjectInSidebar("data-project-preset", presetKey);
 
     if (topbarProjectTitle) topbarProjectTitle.textContent = preset.title;
@@ -555,7 +591,9 @@
     renderGeneratedSteps(preset.steps);
     renderBOMTable(preset.bom_items);
     renderPlanOverview(currentProject);
+    renderTeamPanel(null);
     setWorkspaceStage("plan");
+    renderMotivationProgress();
     resetChatBranchesUI();
 
     chatHistory = [];
@@ -578,11 +616,17 @@
       cachedSteps = proj.steps || [];
       currentStepOrder = proj.current_step_order || 1;
       discoveryChatAnswers = [];
+      buildStepScope = "all";
+      btnScopeAllSteps?.classList.add("active");
+      btnScopeAllSteps?.setAttribute("aria-pressed", "true");
+      btnScopeMySteps?.classList.remove("active");
+      btnScopeMySteps?.setAttribute("aria-pressed", "false");
       markActiveProjectInSidebar("data-project-id", String(proj.id));
 
       if (topbarProjectTitle) topbarProjectTitle.textContent = proj.title;
 
       renderBOMTable(proj.bom_items || []);
+      renderTeamPanel(proj);
 
       if (cachedSteps.length > 0) {
         renderGeneratedSteps(cachedSteps);
@@ -599,6 +643,7 @@
         setWorkspaceStage("discovery");
       }
 
+      renderMotivationProgress();
       await loadProjectThreads(proj.id);
     } catch (err) {
       console.warn("Could not load project:", err);
@@ -647,10 +692,16 @@
     currentProject = null;
     cachedSteps = [];
     currentStepOrder = 1;
+    buildStepScope = "all";
+    btnScopeAllSteps?.classList.add("active");
+    btnScopeAllSteps?.setAttribute("aria-pressed", "true");
+    btnScopeMySteps?.classList.remove("active");
+    btnScopeMySteps?.setAttribute("aria-pressed", "false");
     discoveryChatAnswers = [];
     chatHistory = [];
     lastRenderedDiagramCode = "";
     resetChatBranchesUI();
+    renderTeamPanel(null);
     if (stepsList) stepsList.innerHTML = "";
     if (discoveryQuestionsList) discoveryQuestionsList.innerHTML = "";
     if (discoveryExtraNotes) discoveryExtraNotes.value = "";
@@ -661,6 +712,7 @@
     markActiveProjectInSidebar("data-project-id", "__none__");
     if (topbarProjectTitle) topbarProjectTitle.textContent = "New Hardware Prototype";
     setWorkspaceStage("welcome");
+    renderMotivationProgress();
     if (chatInput) {
       chatInput.value = "";
       chatInput.focus();
@@ -937,12 +989,18 @@
     currentProjectId = null;
     currentProject = null;
     currentStepOrder = 1;
+    buildStepScope = "all";
+    btnScopeAllSteps?.classList.add("active");
+    btnScopeAllSteps?.setAttribute("aria-pressed", "true");
+    btnScopeMySteps?.classList.remove("active");
+    btnScopeMySteps?.setAttribute("aria-pressed", "false");
     discoveryChatAnswers = [];
     cachedSteps = [];
     chatHistory = [];
     lastFailedChatPayload = null;
     lastRenderedDiagramCode = "";
     resetChatBranchesUI();
+    renderTeamPanel(null);
 
     const historyEl =
       typeof projectsHistoryList !== "undefined"
@@ -1046,11 +1104,23 @@
         ? `<p class="step-safety-inline"><strong>&#9888; Safety Note:</strong> ${escapeHtml(step.safety_notes)}</p>`
         : "";
 
+      const ownerName = step.assigned_to_name || "Unassigned";
+      const hasTeamDropdown =
+        currentProjectId &&
+        Number.isInteger(Number(stepId)) &&
+        Array.isArray(currentProject?.members) &&
+        currentProject.members.length > 0;
+      const assignControlHtml = hasTeamDropdown
+        ? `<select class="step-card-assign-select" data-step-id="${escapeHtml(String(stepId))}" aria-label="Assign step owner">${buildMemberSelectOptionsHtml(step.assigned_to_user_id)}</select>`
+        : "";
+
       const footerStatusHtml = `
         <footer class="step-status-footer">
           <button type="button" class="btn-toggle-step" data-step-id="${escapeHtml(String(stepId))}" data-completed="${isCompleted ? "true" : "false"}">
             ${isCompleted ? "[✓ COMPLETED]" : "[MARK OPERATION COMPLETE]"}
           </button>
+          <span class="step-assignee-pill">Owner: ${escapeHtml(ownerName)}</span>
+          ${assignControlHtml}
           <button type="button" class="btn-jump-step" data-step-order="${escapeHtml(String(step.step_order || idx + 1))}">
             Build This Step &rarr;
           </button>
@@ -1225,6 +1295,7 @@
         chatActionStatus.textContent = "Chat ready • Describe your build or ask a question.";
       }
     }
+    renderMotivationProgress();
   }
 
   function renderDiscoveryQuestions(questions) {
@@ -1553,15 +1624,58 @@
 
   function renderBuildModeStep() {
     if (!buildModeSection) return;
-    const steps = Array.isArray(cachedSteps) ? cachedSteps : [];
-    if (steps.length === 0) return;
+    const allSteps = Array.isArray(cachedSteps) ? cachedSteps : [];
+    const steps = getFilteredBuildSteps();
+    const activeStudentId = Number(currentUser?.id || currentActiveStudentId || 0);
+
+    if (buildStepScopeNav) {
+      if (allSteps.length > 0 && currentProjectId) {
+        buildStepScopeNav.removeAttribute("hidden");
+      } else {
+        buildStepScopeNav.setAttribute("hidden", "");
+      }
+    }
+
+    if (allSteps.length === 0) return;
+
+    if (buildStepScope === "mine" && steps.length === 0) {
+      activeStepCard?.setAttribute("hidden", "");
+      buildMyStepsEmpty?.removeAttribute("hidden");
+      if (buildStepCounter) {
+        buildStepCounter.textContent = "0 ASSIGNED STEPS";
+      }
+      if (buildProgressBar) {
+        buildProgressBar.max = 1;
+        buildProgressBar.value = 0;
+      }
+      if (btnPrevStep) btnPrevStep.disabled = true;
+      if (btnCompleteNextStep) {
+        btnCompleteNextStep.disabled = true;
+        btnCompleteNextStep.textContent = "No Assigned Steps";
+      }
+      if (chatStatusBadge) chatStatusBadge.textContent = "[STATUS: NO ASSIGNED STEPS]";
+      if (chatActionStatus) {
+        chatActionStatus.textContent =
+          "No steps assigned to you yet. Switch to All Team Steps or assign steps in the Team panel.";
+      }
+      renderMotivationProgress();
+      return;
+    }
+
+    activeStepCard?.removeAttribute("hidden");
+    buildMyStepsEmpty?.setAttribute("hidden", "");
+    if (btnCompleteNextStep) btnCompleteNextStep.disabled = false;
 
     currentStepOrder = Math.max(1, Math.min(currentStepOrder || 1, steps.length));
     const step = steps[currentStepOrder - 1];
     if (!step) return;
 
+    const stepNum = step.step_order || currentStepOrder;
     if (buildStepCounter) {
-      buildStepCounter.textContent = `STEP ${currentStepOrder} OF ${steps.length}`;
+      buildStepCounter.textContent =
+        buildStepScope === "mine"
+          ? `MY STEP ${currentStepOrder} OF ${steps.length} (OP ${stepNum})`
+          : `STEP ${currentStepOrder} OF ${steps.length}`;
     }
     if (buildProgressBar) {
       buildProgressBar.max = steps.length;
@@ -1569,7 +1683,7 @@
     }
 
     if (activeStepNumber) {
-      const padded = String(step.step_order || currentStepOrder).padStart(2, "0");
+      const padded = String(stepNum).padStart(2, "0");
       activeStepNumber.innerHTML = `<kbd>OP ${escapeHtml(padded)}</kbd>`;
     }
     if (activeStepFacility) {
@@ -1577,6 +1691,32 @@
     }
     if (activeStepSubsystem) {
       activeStepSubsystem.innerHTML = `<kbd>[${escapeHtml(formatLabel(step.subsystem || "assembly"))}]</kbd>`;
+    }
+
+    const assigneeLabel = step.assigned_to_name
+      ? Number(step.assigned_to_user_id) === activeStudentId
+        ? `${step.assigned_to_name} (You)`
+        : step.assigned_to_name
+      : "Unassigned";
+    const members = Array.isArray(currentProject?.members) ? currentProject.members : [];
+    if (activeStepAssignee) {
+      activeStepAssignee.textContent = `Owner: ${assigneeLabel}`;
+    }
+    if (activeStepAssignSelect) {
+      if (currentProjectId && Number.isInteger(Number(step.id)) && members.length > 0) {
+        activeStepAssignSelect.innerHTML = buildMemberSelectOptionsHtml(step.assigned_to_user_id);
+        activeStepAssignSelect.dataset.stepId = String(step.id);
+        activeStepAssignSelect.removeAttribute("hidden");
+      } else {
+        activeStepAssignSelect.setAttribute("hidden", "");
+      }
+    }
+    if (activeStepAssignmentRow) {
+      if (currentProjectId && members.length > 0) {
+        activeStepAssignmentRow.removeAttribute("hidden");
+      } else {
+        activeStepAssignmentRow.setAttribute("hidden", "");
+      }
     }
 
     const isDone = Boolean(step.is_completed);
@@ -1606,7 +1746,7 @@
       }
     }
 
-    const allDone = steps.length > 0 && steps.every((s) => Boolean(s.is_completed));
+    const allDone = allSteps.length > 0 && allSteps.every((s) => Boolean(s.is_completed));
     if (buildCompleteBanner) {
       if (allDone) {
         buildCompleteBanner.removeAttribute("hidden");
@@ -1628,14 +1768,15 @@
     }
 
     if (chatStatusBadge) {
-      chatStatusBadge.textContent = `[SCOPED TO STEP ${currentStepOrder}]`;
+      chatStatusBadge.textContent = `[SCOPED TO STEP ${stepNum}]`;
     }
     if (chatInput) {
-      chatInput.placeholder = `Ask Wally about Step ${currentStepOrder}: ${step.title}...`;
+      chatInput.placeholder = `Ask Wally about Step ${stepNum}: ${step.title}...`;
     }
     if (chatActionStatus) {
-      chatActionStatus.textContent = `Build Mode • Asking questions scopes Gemini to Step ${currentStepOrder} of ${steps.length}.`;
+      chatActionStatus.textContent = `Build Mode • Asking questions scopes Gemini to Step ${stepNum} of ${allSteps.length}.`;
     }
+    renderMotivationProgress();
   }
 
   async function startDiscoveryForIdea(idea) {
@@ -1771,6 +1912,7 @@
       renderGeneratedSteps(cachedSteps);
       renderBOMTable(proj.bom_items || []);
       renderPlanOverview(proj);
+      renderTeamPanel(proj);
       setWorkspaceStage("plan");
       await loadProjectThreads(proj.id);
 
@@ -1803,10 +1945,12 @@
   btnOpenBomDrawer?.addEventListener("click", () => switchTab("tab-copilot"));
 
   btnPrevStep?.addEventListener("click", async () => {
-    if (currentStepOrder <= 1) return;
+    const steps = getFilteredBuildSteps();
+    if (currentStepOrder <= 1 || steps.length === 0) return;
     currentStepOrder -= 1;
     renderBuildModeStep();
-    await persistCurrentStepOrder(currentStepOrder);
+    const targetStep = steps[currentStepOrder - 1];
+    await persistCurrentStepOrder(targetStep?.step_order || currentStepOrder);
   });
 
   btnAskAboutStep?.addEventListener("click", () => {
@@ -1816,7 +1960,7 @@
   });
 
   btnCompleteNextStep?.addEventListener("click", async () => {
-    const steps = Array.isArray(cachedSteps) ? cachedSteps : [];
+    const steps = getFilteredBuildSteps();
     const step = steps[currentStepOrder - 1];
     if (!step) return;
 
@@ -1855,12 +1999,14 @@
         listBtn.textContent = step.is_completed ? "[✓ COMPLETED]" : "[MARK OPERATION COMPLETE]";
       }
       renderPlanOverview(currentProject);
+      renderMotivationProgress();
     }
 
     if (currentStepOrder < steps.length) {
       currentStepOrder += 1;
       renderBuildModeStep();
-      await persistCurrentStepOrder(currentStepOrder);
+      const nextStep = steps[currentStepOrder - 1];
+      await persistCurrentStepOrder(nextStep?.step_order || currentStepOrder);
     } else {
       renderBuildModeStep();
     }
@@ -2031,9 +2177,10 @@
     }
     if (forkLabelInput) forkLabelInput.value = "";
     if (forkSubsystemSelect) {
+      const steps = getFilteredBuildSteps();
       const activeStep =
-        workspaceStage === "build" && Array.isArray(cachedSteps)
-          ? cachedSteps[currentStepOrder - 1]
+        workspaceStage === "build" && Array.isArray(steps)
+          ? steps[currentStepOrder - 1]
           : null;
       forkSubsystemSelect.value = activeStep?.subsystem ? String(activeStep.subsystem).toLowerCase() : "";
     }
@@ -2105,9 +2252,10 @@
 
     const label = (forkLabelInput?.value || "").trim() || null;
     const subsystem = (forkSubsystemSelect?.value || "").trim() || null;
+    const steps = getFilteredBuildSteps();
     const activeStep =
-      workspaceStage === "build" && Array.isArray(cachedSteps)
-        ? cachedSteps[currentStepOrder - 1]
+      workspaceStage === "build" && Array.isArray(steps)
+        ? steps[currentStepOrder - 1]
         : null;
     const stepId =
       activeStep && Number.isInteger(Number(activeStep.id)) ? Number(activeStep.id) : null;
@@ -2149,6 +2297,441 @@
     } finally {
       if (btnForkSubmit) btnForkSubmit.disabled = false;
     }
+  });
+
+  /* ==========================================================================
+     10E. PHASE 6: MOTIVATION PROGRESS BAR & GROUP TEAM COLLABORATION
+     ========================================================================== */
+  function getMotivationMessage(pct, completedCount, totalCount) {
+    if (!totalCount) return "Generate or load a project plan to track build milestones.";
+    if (pct >= 100) return "Build Complete! Ready for showcase & steward signoff.";
+    if (pct >= 75) return "Final push — integration & verification ahead!";
+    if (pct >= 50) return "Halfway there — momentum is building!";
+    if (pct >= 25) return "Strong start — subsystems are taking shape!";
+    if (completedCount > 0) return "First milestone locked in — keep moving!";
+    return "Kick off OP 01 to build team momentum.";
+  }
+
+  function renderMotivationProgress() {
+    if (!projectProgressStrip) return;
+    const steps =
+      Array.isArray(cachedSteps) && cachedSteps.length > 0
+        ? cachedSteps
+        : Array.isArray(currentProject?.steps)
+        ? currentProject.steps
+        : [];
+
+    if (steps.length === 0) {
+      projectProgressStrip.setAttribute("hidden", "");
+      if (projectMotivationProgress) {
+        projectMotivationProgress.max = 100;
+        projectMotivationProgress.value = 0;
+      }
+      if (progressSubsystemMinis) progressSubsystemMinis.innerHTML = "";
+      return;
+    }
+
+    projectProgressStrip.removeAttribute("hidden");
+    const total = steps.length;
+    const done = steps.filter((s) => Boolean(s.is_completed)).length;
+    const pct = Math.round((done / total) * 100);
+
+    if (progressStripLabel) {
+      progressStripLabel.textContent = `${pct}% COMPLETE (${done}/${total} STEPS)`;
+    }
+    if (progressStripCheer) {
+      progressStripCheer.textContent = getMotivationMessage(pct, done, total);
+    }
+    if (projectMotivationProgress) {
+      projectMotivationProgress.max = 100;
+      projectMotivationProgress.value = pct;
+    }
+
+    if (progressSubsystemMinis) {
+      const grouped = new Map();
+      steps.forEach((step) => {
+        const key = String(step.subsystem || "assembly").toLowerCase();
+        const entry = grouped.get(key) || { done: 0, total: 0 };
+        entry.total += 1;
+        if (step.is_completed) entry.done += 1;
+        grouped.set(key, entry);
+      });
+
+      const pillsHtml = [];
+      grouped.forEach((counts, key) => {
+        const completeClass = counts.done === counts.total ? " is-complete" : "";
+        pillsHtml.push(
+          `<li class="subsystem-mini-pill${completeClass}">${formatSubsystemEmoji(key)} <strong>${escapeHtml(
+            formatLabel(key)
+          )}</strong> <code>${counts.done}/${counts.total}</code></li>`
+        );
+      });
+      progressSubsystemMinis.innerHTML = pillsHtml.join("");
+    }
+  }
+
+  function getFilteredBuildSteps() {
+    const steps = Array.isArray(cachedSteps) ? cachedSteps : [];
+    if (buildStepScope !== "mine") return steps;
+    const myId = Number(currentUser?.id || currentActiveStudentId || 0);
+    if (!myId) return steps;
+    return steps.filter((s) => Number(s.assigned_to_user_id) === myId);
+  }
+
+  function setBuildStepScope(scope, options = {}) {
+    const { render = true } = options;
+    buildStepScope = scope === "mine" ? "mine" : "all";
+    btnScopeAllSteps?.classList.toggle("active", buildStepScope === "all");
+    btnScopeAllSteps?.setAttribute("aria-pressed", buildStepScope === "all" ? "true" : "false");
+    btnScopeMySteps?.classList.toggle("active", buildStepScope === "mine");
+    btnScopeMySteps?.setAttribute("aria-pressed", buildStepScope === "mine" ? "true" : "false");
+
+    if (render) {
+      currentStepOrder = 1;
+      if (workspaceStage === "build") {
+        renderBuildModeStep();
+      }
+    }
+  }
+
+  function showTeamStatus(message, isError = false) {
+    if (!teamActionStatus) return;
+    if (!message) {
+      teamActionStatus.textContent = "";
+      teamActionStatus.classList.remove("is-error");
+      teamActionStatus.setAttribute("hidden", "");
+      return;
+    }
+    teamActionStatus.textContent = message;
+    teamActionStatus.classList.toggle("is-error", Boolean(isError));
+    teamActionStatus.removeAttribute("hidden");
+  }
+
+  function buildMemberSelectOptionsHtml(selectedUserId) {
+    const members = Array.isArray(currentProject?.members) ? currentProject.members : [];
+    const options = [`<option value="">Unassigned</option>`];
+    members.forEach((m) => {
+      const uid = Number(m.user_id);
+      const selected =
+        selectedUserId != null && Number(selectedUserId) === uid ? " selected" : "";
+      const subTag = m.subsystem_focus ? ` (${escapeHtml(formatLabel(m.subsystem_focus))})` : "";
+      const name = m.user_name || m.user_email || `User #${uid}`;
+      options.push(
+        `<option value="${escapeHtml(String(uid))}"${selected}>${escapeHtml(name)}${subTag}</option>`
+      );
+    });
+    return options.join("");
+  }
+
+  function renderTeamPanel(project) {
+    const members = Array.isArray(project?.members) ? project.members : [];
+    const activeStudentId = Number(currentUser?.id || currentActiveStudentId || 0);
+    const hasProject = Boolean(project && project.id);
+
+    if (teamCountBadge) {
+      teamCountBadge.textContent = `${members.length} MEMBER${members.length === 1 ? "" : "S"}`;
+    }
+
+    if (teamInviteBar && teamInviteCode) {
+      if (hasProject && project.invite_code) {
+        teamInviteCode.textContent = project.invite_code;
+        teamInviteBar.removeAttribute("hidden");
+      } else {
+        teamInviteCode.textContent = "------";
+        teamInviteBar.setAttribute("hidden", "");
+      }
+    }
+
+    if (teamInviteEmail) teamInviteEmail.disabled = !hasProject;
+    if (teamInviteSubsystem) teamInviteSubsystem.disabled = !hasProject;
+    if (btnInviteMember) btnInviteMember.disabled = !hasProject;
+
+    if (!teamMembersList) return;
+    if (!hasProject || members.length === 0) {
+      teamMembersList.innerHTML = `<li class="team-empty-item">Open or generate a saved project to invite teammates, or paste a join code below.</li>`;
+      return;
+    }
+
+    const subsystemOptions = [
+      { value: "", label: "General / Shared" },
+      { value: "electrical", label: "Electrical Lead" },
+      { value: "mechanical", label: "Mechanical Lead" },
+      { value: "firmware", label: "Firmware Lead" },
+      { value: "assembly", label: "Assembly Lead" },
+      { value: "aesthetic", label: "Aesthetic / Enclosures" },
+    ];
+
+    teamMembersList.innerHTML = members
+      .map((m) => {
+        const uid = Number(m.user_id);
+        const isOwner = m.role === "owner";
+        const isSelf = activeStudentId > 0 && uid === activeStudentId;
+        const focusVal = String(m.subsystem_focus || "").toLowerCase();
+        const optsHtml = subsystemOptions
+          .map(
+            (opt) =>
+              `<option value="${opt.value}"${opt.value === focusVal ? " selected" : ""}>${opt.label}</option>`
+          )
+          .join("");
+        const removeBtn = !isOwner
+          ? `<button type="button" class="btn-remove-member" data-user-id="${escapeHtml(String(uid))}" aria-label="Remove ${escapeHtml(m.user_name || "teammate")}">&times;</button>`
+          : "";
+
+        return `
+          <li class="team-member-item" data-user-id="${escapeHtml(String(uid))}">
+            <span class="team-member-info">
+              <strong>${escapeHtml(m.user_name || m.user_email || "Teammate")}</strong>
+              ${isOwner ? '<kbd class="team-role-badge">OWNER</kbd>' : ""}
+              ${isSelf ? '<kbd class="team-you-badge">YOU</kbd>' : ""}
+              <small>${escapeHtml(m.user_email || "")}</small>
+            </span>
+            <span class="team-member-actions">
+              <select class="team-member-subsystem-select" data-user-id="${escapeHtml(String(uid))}" aria-label="Subsystem lead for ${escapeHtml(m.user_name || "teammate")}">
+                ${optsHtml}
+              </select>
+              ${removeBtn}
+            </span>
+          </li>
+        `;
+      })
+      .join("");
+  }
+
+  function applyUpdatedProjectData(proj) {
+    if (!proj) return;
+    currentProject = proj;
+    currentProjectId = proj.id;
+    cachedSteps = Array.isArray(proj.steps) ? proj.steps : [];
+
+    upsertProjectInSidebar(proj);
+    renderGeneratedSteps(cachedSteps);
+    renderBOMTable(proj.bom_items || []);
+    renderPlanOverview(proj);
+    renderTeamPanel(proj);
+    renderMotivationProgress();
+    if (workspaceStage === "build") {
+      renderBuildModeStep();
+    }
+  }
+
+  async function assignStepOwner(stepId, assignedToUserId) {
+    if (!currentProjectId || !Number.isInteger(Number(stepId))) return;
+    const studentId = await ensureStudentUser();
+    if (!studentId) return;
+
+    try {
+      const res = await fetch(`/api/steps/${stepId}/assign`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
+        credentials: "same-origin",
+        body: JSON.stringify({ assigned_to_user_id: assignedToUserId }),
+      });
+      const payload = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        showTeamStatus(payload.detail || "Could not assign step owner.", true);
+        renderGeneratedSteps(cachedSteps);
+        if (workspaceStage === "build") renderBuildModeStep();
+        return;
+      }
+
+      const matching = (cachedSteps || []).find((s) => Number(s.id) === Number(stepId));
+      if (matching) {
+        matching.assigned_to_user_id = payload.assigned_to_user_id ?? null;
+        matching.assigned_to_name = payload.assigned_to_name ?? null;
+      }
+      renderGeneratedSteps(cachedSteps);
+      if (workspaceStage === "build") renderBuildModeStep();
+      showTeamStatus(
+        payload.assigned_to_name
+          ? `Assigned step OP ${String(payload.step_order || "").padStart(2, "0")} to ${payload.assigned_to_name}.`
+          : `Cleared owner assignment for OP ${String(payload.step_order || "").padStart(2, "0")}.`
+      );
+    } catch (err) {
+      showTeamStatus(err.message || "Network error assigning step.", true);
+    }
+  }
+
+  btnOpenTeamDrawer?.addEventListener("click", () => {
+    switchTab("tab-copilot");
+    drawerTeamSection?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  });
+
+  btnCopyInviteCode?.addEventListener("click", async () => {
+    const code = (teamInviteCode?.textContent || "").trim();
+    if (!code || code === "------") return;
+    try {
+      await navigator.clipboard?.writeText(code);
+      showTeamStatus(`Copied invite code ${code} to clipboard.`);
+    } catch (_) {
+      showTeamStatus(`Share invite code: ${code}`);
+    }
+  });
+
+  teamInviteForm?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (!currentProjectId) {
+      showTeamStatus("Select or generate a saved project before inviting teammates.", true);
+      return;
+    }
+    const studentId = await ensureStudentUser();
+    if (!studentId) return;
+
+    const email = (teamInviteEmail?.value || "").trim();
+    const subsystem = (teamInviteSubsystem?.value || "").trim() || null;
+    if (!email) return;
+
+    if (btnInviteMember) btnInviteMember.disabled = true;
+    showTeamStatus("");
+    try {
+      const res = await fetch(`/api/projects/${currentProjectId}/members`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
+        credentials: "same-origin",
+        body: JSON.stringify({ email, subsystem_focus: subsystem }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        showTeamStatus(data.detail || "Could not add teammate.", true);
+        return;
+      }
+      if (teamInviteEmail) teamInviteEmail.value = "";
+      if (teamInviteSubsystem) teamInviteSubsystem.value = "";
+      if (Array.isArray(data?.members)) {
+        applyUpdatedProjectData(data);
+      } else {
+        await loadDatabaseProject(currentProjectId);
+      }
+      showTeamStatus(`Added ${email} to project team.`);
+    } catch (err) {
+      showTeamStatus(err.message || "Network error adding teammate.", true);
+    } finally {
+      if (btnInviteMember) btnInviteMember.disabled = false;
+    }
+  });
+
+  teamJoinForm?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const studentId = await ensureStudentUser();
+    if (!studentId) return;
+
+    const inviteCode = (teamJoinCodeInput?.value || "").trim().toUpperCase();
+    const subsystem = (teamJoinSubsystem?.value || "").trim() || null;
+    if (!inviteCode) return;
+
+    if (btnJoinProjectCode) btnJoinProjectCode.disabled = true;
+    showTeamStatus("");
+    try {
+      const res = await fetch("/api/projects/join", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
+        credentials: "same-origin",
+        body: JSON.stringify({ invite_code: inviteCode, subsystem_focus: subsystem }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        showTeamStatus(data.detail || "Invalid or expired join code.", true);
+        return;
+      }
+      if (teamJoinCodeInput) teamJoinCodeInput.value = "";
+      if (teamJoinSubsystem) teamJoinSubsystem.value = "";
+
+      if (data?.id && Array.isArray(data?.steps)) {
+        applyUpdatedProjectData(data);
+        setWorkspaceStage(cachedSteps.length > 0 ? "plan" : "welcome");
+        await loadProjectThreads(data.id);
+      } else if (data?.id) {
+        await loadDatabaseProject(data.id);
+      }
+      showTeamStatus(`Joined project "${data.title || inviteCode}"!`);
+    } catch (err) {
+      showTeamStatus(err.message || "Network error joining project.", true);
+    } finally {
+      if (btnJoinProjectCode) btnJoinProjectCode.disabled = false;
+    }
+  });
+
+  teamMembersList?.addEventListener("change", async (e) => {
+    const subSelect = e.target.closest(".team-member-subsystem-select");
+    if (!subSelect || !currentProjectId) return;
+    const memberUserId = subSelect.dataset.userId;
+    const subsystem = (subSelect.value || "").trim() || null;
+
+    try {
+      const res = await fetch(`/api/projects/${currentProjectId}/members/${memberUserId}`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
+        credentials: "same-origin",
+        body: JSON.stringify({ subsystem_focus: subsystem, auto_assign_steps: true }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        showTeamStatus(data.detail || "Could not update teammate role.", true);
+        renderTeamPanel(currentProject);
+        return;
+      }
+      if (Array.isArray(data?.members)) {
+        applyUpdatedProjectData(data);
+      } else {
+        await loadDatabaseProject(currentProjectId);
+      }
+      showTeamStatus(
+        subsystem
+          ? `Updated lead role to ${formatLabel(subsystem)} and synced matching steps.`
+          : "Updated teammate role to General / Shared."
+      );
+    } catch (err) {
+      showTeamStatus(err.message || "Network error updating teammate.", true);
+    }
+  });
+
+  teamMembersList?.addEventListener("click", async (e) => {
+    const removeBtn = e.target.closest(".btn-remove-member");
+    if (!removeBtn || !currentProjectId) return;
+    const memberUserId = removeBtn.dataset.userId;
+
+    try {
+      const res = await fetch(`/api/projects/${currentProjectId}/members/${memberUserId}`, {
+        method: "DELETE",
+        headers: { Accept: "application/json" },
+        credentials: "same-origin",
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        showTeamStatus(data.detail || "Could not remove teammate.", true);
+        return;
+      }
+      if (Array.isArray(data?.members)) {
+        applyUpdatedProjectData(data);
+      } else {
+        await loadDatabaseProject(currentProjectId);
+      }
+      showTeamStatus("Teammate removed from project.");
+    } catch (err) {
+      showTeamStatus(err.message || "Network error removing teammate.", true);
+    }
+  });
+
+  btnScopeAllSteps?.addEventListener("click", () => setBuildStepScope("all"));
+  btnScopeMySteps?.addEventListener("click", () => setBuildStepScope("mine"));
+  btnResetStepScope?.addEventListener("click", () => setBuildStepScope("all"));
+
+  activeStepAssignSelect?.addEventListener("change", async () => {
+    const stepId = activeStepAssignSelect.dataset.stepId;
+    const rawVal = activeStepAssignSelect.value;
+    const assignedToUserId = rawVal ? parseInt(rawVal, 10) : null;
+    await assignStepOwner(stepId, assignedToUserId);
   });
 
   /* ==========================================================================
@@ -2440,12 +3023,14 @@
     if (btnSendChat) btnSendChat.disabled = true;
     if (chatProgress) chatProgress.removeAttribute("hidden");
 
+    const steps = getFilteredBuildSteps();
     const activeStep =
-      workspaceStage === "build" && Array.isArray(cachedSteps)
-        ? cachedSteps[currentStepOrder - 1] || null
+      workspaceStage === "build" && Array.isArray(steps)
+        ? steps[currentStepOrder - 1] || null
         : null;
+    const stepLabelNum = activeStep?.step_order || currentStepOrder;
     const loaderLabel = activeStep
-      ? `Analyzing Step ${currentStepOrder}: ${activeStep.title}`
+      ? `Analyzing Step ${stepLabelNum}: ${activeStep.title}`
       : "Generating response";
 
     const chatLoader = createThinkingLoader(loaderLabel, "inline");
@@ -2504,7 +3089,7 @@
 
         if (chatStatusBadge) {
           chatStatusBadge.textContent = activeStep
-            ? `[SCOPED TO STEP ${currentStepOrder}]`
+            ? `[SCOPED TO STEP ${activeStep.step_order || currentStepOrder}]`
             : "[STATUS: READY]";
         }
         if (chatActionStatus) chatActionStatus.textContent = "Query answered. Ready for follow-up.";
@@ -2553,6 +3138,7 @@
     const jumpBtn = e.target.closest(".btn-jump-step");
     if (jumpBtn) {
       const targetOrder = parseInt(jumpBtn.dataset.stepOrder, 10) || 1;
+      setBuildStepScope("all", { render: false });
       currentStepOrder = targetOrder;
       setWorkspaceStage("build");
       await persistCurrentStepOrder(currentStepOrder);
@@ -2586,6 +3172,7 @@
             const matching = (cachedSteps || []).find((s) => String(s.id) === String(stepId));
             if (matching) matching.is_completed = Boolean(updated.is_completed);
             renderPlanOverview(currentProject);
+            renderMotivationProgress();
           } else {
             const errPayload = await response.json().catch(() => ({}));
             alert(errPayload.detail || "Could not update step completion.");
@@ -2600,9 +3187,19 @@
         const matching = (cachedSteps || []).find((s) => String(s.id) === String(stepId));
         if (matching) matching.is_completed = nextDone;
         renderPlanOverview(currentProject);
+        renderMotivationProgress();
       }
       return;
     }
+  });
+
+  stepsList?.addEventListener("change", async (e) => {
+    const assignSelect = e.target.closest(".step-card-assign-select");
+    if (!assignSelect) return;
+    const stepId = assignSelect.dataset.stepId;
+    const rawVal = assignSelect.value;
+    const assignedToUserId = rawVal ? parseInt(rawVal, 10) : null;
+    await assignStepOwner(stepId, assignedToUserId);
   });
 
   /* ==========================================================================

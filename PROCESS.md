@@ -339,3 +339,21 @@ This document records architectural decisions, test verification results, user i
 - **Verification**:
   - Added 4 backend tests in `tests/backend/test_phase5_chat_forks.py` (subsystem focus prompt injection, auto-`Main` zero-LLM initialization + `403` isolation, multi-path parallel & nested fork lineage durability across `reset_engine()`, and `404`/`503` error handling) plus `test_phase5_forkable_chat_elements` in `tests/frontend/test_slice3_ui.py`.
   - Verified JavaScript syntax (`node --check app/static/js/app.js`) and full test suite: **116/116 passed in 4.52s**.
+
+---
+
+## 2026-12-02: Wally v2 — Phase 6 (Group Projects, Teammate Assignment & Motivation Progress Bar)
+
+- **Branch**: `feat/phase-6-group-projects-progress`
+- **Deliverables Implemented**:
+  - **Team & Step-Assignment Persistence (`app/models/domain.py`, `app/models/__init__.py`, `app/database.py`, `app/models/schemas.py`, `tests/conftest.py`)**:
+    - Added `Project.invite_code` (6-char uppercase share code), `ProjectStep.assigned_to_user_id`, and `ProjectMember` table (`project_id`, `user_id`, `role`, `subsystem_focus`), plus idempotent `init_db()` migrations and test `TRUNCATE` cleanup.
+    - Extended `ProjectStepRead` (`assigned_to_user_id`, `assigned_to_name`), `ProjectRead` (`invite_code`, `members`), and added `ProjectMemberRead`, `StepAssignRequest`, `ProjectMemberAddRequest`, `ProjectMemberUpdateRequest`, and `ProjectJoinByCodeRequest`.
+  - **Team Access Control & Subsystem-Aware AI Guidance (`app/routers/projects.py`, `app/routers/steps.py`, `app/routers/chat.py`, `app/services/gemini.py`)**:
+    - Added `POST /api/projects/join`, `GET`/`POST`/`PATCH`/`DELETE /api/projects/{id}/members`, and `PATCH /api/steps/{id}/assign` with member-aware `_get_authorized_project()` authorization (`403` for non-members), automatic subsystem step assignment (`_auto_assign_subsystem_steps`), and shared projects appearing in teammate `GET /api/projects?mine=true` (`Sync`).
+    - Extended `GeminiService.project_chat(..., team_context=...)` and chat/plan endpoints (`discover`, `generate-steps`, `project_chat`, `post_thread_message`) with `_build_team_context()` so Wally tailors instructions and cross-subsystem handoffs to the active teammate's section ownership.
+  - **Motivation Progress Bar & Team Drawer UI (`app/templates/index.html`, `app/static/css/style.css`, `app/static/js/app.js`)**:
+    - Added persistent semantic `#project-progress-strip` (`<progress>` + encouragement milestones + per-subsystem mini pills), `#drawer-team-section` (copyable invite code, teammate invite form, join-by-code form, subsystem lead dropdowns, member removal), per-step owner assignment dropdowns, and `All Team Steps` | `My Assigned Steps` toggle in Build Mode (`?v=14`, zero `<div>` tags, zero page-load LLM calls, `>= 44px` mobile touch targets).
+- **Verification**:
+  - Added 3 backend tests in `tests/backend/test_phase6_group_projects.py` (`team_context` prompt injection, full invite/join-code/step-assign/member-remove/shared-Sync/`403`-outsider/`reset_engine()` lifecycle, and idempotent Phase 6 SQLite column migration) plus `test_phase6_group_projects_and_progress_bar_elements` in `tests/frontend/test_slice3_ui.py`.
+  - Verified JavaScript syntax (`node --check app/static/js/app.js`) and full test suite: **120/120 passed in 5.86s**.
