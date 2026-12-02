@@ -22,6 +22,7 @@ from app.models.schemas import (
     ChatThreadRead,
 )
 from app.routers.projects import (
+    _build_team_context,
     _compose_effective_description,
     _gemini_error_response,
     _get_authorized_project,
@@ -263,6 +264,9 @@ def post_thread_message(
         chat_kwargs["active_step"] = active_step
     if thread.subsystem_focus is not None:
         chat_kwargs["subsystem_focus"] = thread.subsystem_focus.value
+    team_ctx = _build_team_context(project, session, current_user)
+    if team_ctx:
+        chat_kwargs["team_context"] = team_ctx
 
     try:
         reply = gemini.project_chat(**chat_kwargs)

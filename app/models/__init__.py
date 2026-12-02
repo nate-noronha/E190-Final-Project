@@ -12,6 +12,7 @@ from app.models.domain import (
     InventoryItem,
     Project,
     ProjectBOMItem,
+    ProjectMember,
     ProjectStep,
     User,
 )
@@ -31,6 +32,7 @@ __all__ = [
     "ProjectStep",
     "InventoryItem",
     "ProjectBOMItem",
+    "ProjectMember",
     "ChatThread",
     "ChatMessage",
     # Schemas / DTOs

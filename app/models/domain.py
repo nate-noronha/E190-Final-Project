@@ -37,6 +37,7 @@ class Project(SQLModel, table=True):
     current_step_order: int = Field(default=1, ge=1)
     block_diagram_mermaid: Optional[str] = Field(default=None)
     external_guides_json: Optional[str] = Field(default=None)
+    invite_code: Optional[str] = Field(default=None, index=True, max_length=16)
     # Future hook for classmate's CAD tool integration
     cad_reference_url: Optional[str] = Field(default=None, max_length=500)
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
@@ -57,6 +58,9 @@ class ProjectStep(SQLModel, table=True):
     requires_steward_signoff: bool = Field(default=False, index=True)
     safety_notes: Optional[str] = Field(default=None)
     is_completed: bool = Field(default=False)
+    assigned_to_user_id: Optional[int] = Field(
+        default=None, foreign_key="users.id", index=True
+    )
     safety_approved_by: Optional[int] = Field(default=None, foreign_key="users.id")
     safety_approved_at: Optional[datetime] = Field(default=None)
 
@@ -116,3 +120,14 @@ class ChatMessage(SQLModel, table=True):
     content: str
     step_id: Optional[int] = Field(default=None, foreign_key="project_steps.id")
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+
+class ProjectMember(SQLModel, table=True):
+    __tablename__ = "project_members"
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    project_id: int = Field(foreign_key="projects.id", index=True)
+    user_id: int = Field(foreign_key="users.id", index=True)
+    assigned_subsystem: Optional[SubsystemEnum] = Field(default=None, index=True)
+    role: str = Field(default="member", max_length=32)
+    joined_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))

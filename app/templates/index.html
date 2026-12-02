@@ -8,8 +8,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Righteous&family=Lexend:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/css/style.css?v=13">
-  <script src="/static/js/app.js?v=13" defer></script>
+  <link rel="stylesheet" href="/static/css/style.css?v=14">
+  <script src="/static/js/app.js?v=14" defer></script>
 </head>
 <body class="app-shell">
 
@@ -106,6 +106,16 @@
       </section>
     </header>
 
+    <!-- PERSISTENT MOTIVATION PROGRESS STRIP (PHASE 6 — ZERO DIVS) -->
+    <section id="project-progress-strip" class="project-progress-strip" aria-label="Overall Project Build Progress" hidden>
+      <header class="progress-strip-top">
+        <strong id="progress-strip-label" class="progress-strip-label">0 of 0 steps done (0%)</strong>
+        <span id="progress-strip-cheer" class="progress-strip-cheer">Ready to build!</span>
+      </header>
+      <progress id="project-motivation-progress" class="stark-progress motivation-progress" value="0" max="100" aria-label="Overall project build completion"></progress>
+      <ul id="progress-subsystem-minis" class="progress-subsystem-minis" aria-label="Per-subsystem progress indicators"></ul>
+    </section>
+
     <!-- SCROLLABLE CENTER STREAM -->
     <section class="center-response-frame" id="center-response-frame" aria-label="Project Response and Operations Stream">
 
@@ -164,6 +174,7 @@
             <p id="plan-bom-summary" class="plan-bom-summary"></p>
             <menu class="plan-overview-cta-group">
               <button type="button" id="btn-open-bom-drawer" class="btn-secondary-inline">Inspect BOM &amp; Stockroom</button>
+              <button type="button" id="btn-open-team-drawer" class="btn-secondary-inline">Team &amp; Roles</button>
               <button type="button" id="btn-start-build-mode" class="btn-start-build">Start Step-by-Step Build &rarr;</button>
             </menu>
           </footer>
@@ -209,10 +220,19 @@
         <header class="build-progress-header">
           <section class="build-progress-top">
             <span id="build-step-counter" class="build-step-counter">STEP 1 OF 1</span>
+            <nav id="build-step-scope-nav" class="build-step-scope-nav" aria-label="Build Step Ownership Filter">
+              <button type="button" id="btn-scope-all-steps" class="scope-toggle-btn active" data-scope="all" aria-pressed="true">All Team Steps</button>
+              <button type="button" id="btn-scope-my-steps" class="scope-toggle-btn" data-scope="mine" aria-pressed="false">My Assigned Steps</button>
+            </nav>
             <button type="button" id="btn-back-to-plan" class="btn-back-to-plan">&larr; Full Plan Overview</button>
           </section>
           <progress id="build-progress-bar" class="stark-progress build-progress-bar" value="1" max="1" aria-label="Step-by-step build progress"></progress>
         </header>
+
+        <aside id="build-my-steps-empty" class="build-my-steps-empty" role="status" hidden>
+          <p>No steps are assigned to you yet. Claim a subsystem in Team &amp; Roles or view all team steps.</p>
+          <button type="button" id="btn-reset-step-scope" class="btn-secondary-inline">Show All Team Steps</button>
+        </aside>
 
         <article id="active-step-card" class="active-step-card">
           <header class="active-step-header">
@@ -221,6 +241,12 @@
             <span id="active-step-subsystem" class="subsystem-badge-pill"></span>
             <span id="active-step-status-pill" class="step-completion-pill">IN PROGRESS</span>
           </header>
+
+          <section id="active-step-assignment-row" class="active-step-assignment-row">
+            <span id="active-step-assignee" class="step-assignee-pill">Owner: Unassigned</span>
+            <label for="active-step-assign-select" class="sr-only">Assign step to teammate</label>
+            <select id="active-step-assign-select" class="step-assign-select" hidden></select>
+          </section>
 
           <h3 id="active-step-title" class="active-step-title"></h3>
           <p id="active-step-instructions" class="active-step-instructions"></p>
@@ -385,6 +411,61 @@
             </li>
           </ul>
         </nav>
+      </section>
+
+      <!-- Group Project Team Panel (Phase 6 — Zero Divs) -->
+      <section id="drawer-team-section" class="drawer-team-section" aria-label="Group Project Team and Roles">
+        <header class="section-subhead">
+          <h3 class="subhead-title">GROUP PROJECT TEAM &amp; ROLES</h3>
+          <span id="team-count-badge" class="subhead-badge">SOLO BUILD</span>
+        </header>
+
+        <section id="team-invite-bar" class="team-invite-bar" hidden>
+          <span class="team-code-label">JOIN CODE: <code id="team-invite-code">--------</code></span>
+          <button type="button" id="btn-copy-invite-code" class="btn-secondary-inline">Copy Code</button>
+        </section>
+
+        <ul id="team-members-list" class="team-members-list">
+          <li class="guide-empty-item">Sign in and open a saved project to assign subsystem leads or invite teammates.</li>
+        </ul>
+
+        <form id="team-invite-form" class="team-form" onsubmit="return false;" hidden>
+          <fieldset class="stark-fieldset team-fieldset">
+            <legend class="stark-legend">INVITE TEAMMATE</legend>
+            <label for="team-invite-email" class="stark-label">TEAMMATE EMAIL</label>
+            <input type="email" id="team-invite-email" class="stark-input" placeholder="teammate@hmc.edu" required>
+            <label for="team-invite-subsystem" class="stark-label">SUBSYSTEM LEAD</label>
+            <select id="team-invite-subsystem" class="stark-select">
+              <option value="">General Contributor</option>
+              <option value="mechanical">Mechanical Lead</option>
+              <option value="electrical">Electrical Lead</option>
+              <option value="firmware">Firmware Lead</option>
+              <option value="assembly">Assembly Lead</option>
+              <option value="aesthetic">Aesthetic Lead</option>
+            </select>
+            <button type="submit" id="btn-invite-member" class="btn-start-build">+ Add Teammate</button>
+          </fieldset>
+        </form>
+
+        <form id="team-join-form" class="team-form" onsubmit="return false;">
+          <fieldset class="stark-fieldset team-fieldset">
+            <legend class="stark-legend">JOIN TEAM BY CODE</legend>
+            <label for="team-join-code-input" class="stark-label">PROJECT INVITE CODE</label>
+            <input type="text" id="team-join-code-input" class="stark-input" placeholder="e.g. K7M4P9XR" maxlength="16" required>
+            <label for="team-join-subsystem" class="stark-label">YOUR SUBSYSTEM (OPTIONAL)</label>
+            <select id="team-join-subsystem" class="stark-select">
+              <option value="">General Contributor</option>
+              <option value="mechanical">Mechanical Lead</option>
+              <option value="electrical">Electrical Lead</option>
+              <option value="firmware">Firmware Lead</option>
+              <option value="assembly">Assembly Lead</option>
+              <option value="aesthetic">Aesthetic Lead</option>
+            </select>
+            <button type="submit" id="btn-join-project-code" class="btn-secondary-inline">Join Team Project</button>
+          </fieldset>
+        </form>
+
+        <p id="team-action-status" class="action-status-pill" role="status" aria-live="polite" hidden></p>
       </section>
 
       <!-- Bill of Materials (BOM) Checklist -->

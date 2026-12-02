@@ -7,15 +7,17 @@ Only explicit POST requests to /generate-steps and /chat trigger Gemini.
 
 import json
 import logging
+import secrets
 from typing import List, Optional
 
 from fastapi import APIRouter, Body, Depends, HTTPException
 from fastapi.responses import JSONResponse
+from sqlalchemy import or_
 from sqlmodel import Session, select
 
 from app.database import get_session
-from app.models.domain import Project, ProjectBOMItem, ProjectStep, User
-from app.models.enums import ProjectStatusEnum
+from app.models.domain import Project, ProjectBOMItem, ProjectMember, ProjectStep, User
+from app.models.enums import ProjectStatusEnum, SubsystemEnum
 from app.models.schemas import (
     DiscoveryQuestionRead,
     ErrorResponse,
@@ -25,6 +27,10 @@ from app.models.schemas import (
     ProjectCreate,
     ProjectDiscoverRequest,
     ProjectDiscoverResponse,
+    ProjectJoinByCodeRequest,
+    ProjectMemberAddRequest,
+    ProjectMemberRead,
+    ProjectMemberUpdateRequest,
     ProjectProgressUpdate,
     ProjectRead,
 )
@@ -72,8 +78,126 @@ def _parse_external_guides(raw_json: Optional[str]) -> list[dict]:
     return sanitize_external_guides(parsed)
 
 
+def _generate_invite_code() -> str:
+    """Return an 8-character unambiguous uppercase team invite code."""
+    alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+    return "".join(secrets.choice(alphabet) for _ in range(8))
+
+
+def _ensure_project_team_setup(project: Project, session: Session) -> None:
+    """Ensure every project has an invite_code and an owner ProjectMember row."""
+    changed = False
+    if not project.invite_code:
+        project.invite_code = _generate_invite_code()
+        session.add(project)
+        changed = True
+
+    owner_member = session.exec(
+        select(ProjectMember).where(
+            ProjectMember.project_id == project.id,
+            ProjectMember.user_id == project.student_id,
+        )
+    ).first()
+    if owner_member is None:
+        owner_user = session.get(User, project.student_id)
+        if owner_user is not None:
+            session.add(
+                ProjectMember(
+                    project_id=project.id,
+                    user_id=project.student_id,
+                    role="owner",
+                )
+            )
+            changed = True
+
+    if changed:
+        session.commit()
+        session.refresh(project)
+
+
+def _load_project_members(project_id: int, session: Session) -> list[ProjectMemberRead]:
+    """Load ordered ProjectMember rows enriched with user name and email."""
+    rows = session.exec(
+        select(ProjectMember)
+        .where(ProjectMember.project_id == project_id)
+        .order_by(ProjectMember.id)
+    ).all()
+    if not rows:
+        return []
+
+    user_ids = [r.user_id for r in rows]
+    users = session.exec(select(User).where(User.id.in_(user_ids))).all()
+    user_map = {u.id: u for u in users}
+
+    members: list[ProjectMemberRead] = []
+    for r in rows:
+        u = user_map.get(r.user_id)
+        if u is None:
+            continue
+        members.append(
+            ProjectMemberRead(
+                id=r.id,
+                project_id=r.project_id,
+                user_id=r.user_id,
+                name=u.name,
+                email=u.email,
+                assigned_subsystem=r.assigned_subsystem,
+                role=r.role,
+                joined_at=r.joined_at,
+            )
+        )
+    return members
+
+
+def _auto_assign_subsystem_steps(
+    project_id: int,
+    user_id: int,
+    subsystem: SubsystemEnum,
+    session: Session,
+) -> None:
+    """Assign unassigned steps matching a subsystem to the designated teammate."""
+    steps = session.exec(
+        select(ProjectStep).where(
+            ProjectStep.project_id == project_id,
+            ProjectStep.subsystem == subsystem,
+            ProjectStep.assigned_to_user_id.is_(None),
+        )
+    ).all()
+    for step in steps:
+        step.assigned_to_user_id = user_id
+        session.add(step)
+
+
+def _build_team_context(
+    project: Project,
+    session: Session,
+    current_user: Optional[User],
+) -> Optional[str]:
+    """Return a concise team breakdown string when teammates or section leads exist."""
+    if project.id is None:
+        return None
+    members = _load_project_members(project.id, session)
+    has_assignments = any(m.assigned_subsystem is not None for m in members)
+    if len(members) <= 1 and not has_assignments:
+        return None
+
+    lines = []
+    for m in members:
+        sub = (
+            m.assigned_subsystem.value.upper()
+            if m.assigned_subsystem is not None
+            else "GENERAL"
+        )
+        me_tag = " (CURRENT USER)" if current_user and m.user_id == current_user.id else ""
+        lines.append(f"- {m.name} [{m.role}, section: {sub}]{me_tag}")
+    return "Project Team Breakdown:\n" + "\n".join(lines)
+
+
 def _load_project_read(project: Project, session: Session) -> ProjectRead:
-    """Load related steps, BOM items, and external guides into ProjectRead DTO."""
+    """Load related steps, BOM items, external guides, and team members into ProjectRead."""
+    _ensure_project_team_setup(project, session)
+    members = _load_project_members(project.id, session)
+
     steps = session.exec(
         select(ProjectStep)
         .where(ProjectStep.project_id == project.id)
@@ -84,12 +208,34 @@ def _load_project_read(project: Project, session: Session) -> ProjectRead:
         select(ProjectBOMItem).where(ProjectBOMItem.project_id == project.id)
     ).all()
 
+    user_name_map = {m.user_id: m.name for m in members}
+    missing_uids = {
+        s.assigned_to_user_id
+        for s in steps
+        if s.assigned_to_user_id is not None and s.assigned_to_user_id not in user_name_map
+    }
+    if missing_uids:
+        extra_users = session.exec(select(User).where(User.id.in_(list(missing_uids)))).all()
+        for u in extra_users:
+            user_name_map[u.id] = u.name
+
+    step_dicts = []
+    for s in steps:
+        d = s.model_dump()
+        d["assigned_to_name"] = (
+            user_name_map.get(s.assigned_to_user_id)
+            if s.assigned_to_user_id is not None
+            else None
+        )
+        step_dicts.append(d)
+
     return ProjectRead.model_validate(
         {
             **project.model_dump(),
-            "steps": [s.model_dump() for s in steps],
+            "steps": step_dicts,
             "bom_items": [b.model_dump() for b in bom_items],
             "external_guides": _parse_external_guides(project.external_guides_json),
+            "members": [m.model_dump() for m in members],
         }
     )
 
@@ -99,15 +245,22 @@ def _get_authorized_project(
     session: Session,
     current_user: Optional[User],
 ) -> Project:
-    """Fetch a project or raise 404; enforce ownership (403) when authenticated."""
+    """Fetch a project or raise 404; allow owner or ProjectMember, else 403."""
     project = session.get(Project, project_id)
     if project is None:
         raise HTTPException(status_code=404, detail="Project not found")
     if current_user is not None and project.student_id != current_user.id:
-        raise HTTPException(
-            status_code=403,
-            detail="You do not have access to this project.",
-        )
+        member = session.exec(
+            select(ProjectMember).where(
+                ProjectMember.project_id == project.id,
+                ProjectMember.user_id == current_user.id,
+            )
+        ).first()
+        if member is None:
+            raise HTTPException(
+                status_code=403,
+                detail="You do not have access to this project.",
+            )
     return project
 
 
@@ -175,6 +328,7 @@ def create_project(
         student_id=owner_id,
         title=payload.title,
         description=payload.description,
+        invite_code=_generate_invite_code(),
     )
     session.add(project)
     session.commit()
@@ -188,7 +342,7 @@ def list_projects(
     session: Session = Depends(get_session),
     current_user: Optional[User] = Depends(get_optional_current_user),
 ) -> List[ProjectRead]:
-    """List projects scoped to the signed-in user (or all when unauthenticated and mine=False)."""
+    """List projects owned by or shared with the signed-in user."""
     if mine and current_user is None:
         raise HTTPException(
             status_code=401,
@@ -197,12 +351,74 @@ def list_projects(
 
     stmt = select(Project)
     if current_user is not None:
-        stmt = stmt.where(Project.student_id == current_user.id).order_by(
-            Project.created_at.desc()
+        member_pids = list(
+            session.exec(
+                select(ProjectMember.project_id).where(
+                    ProjectMember.user_id == current_user.id
+                )
+            ).all()
         )
+        if member_pids:
+            stmt = stmt.where(
+                or_(
+                    Project.student_id == current_user.id,
+                    Project.id.in_(member_pids),
+                )
+            )
+        else:
+            stmt = stmt.where(Project.student_id == current_user.id)
+        stmt = stmt.order_by(Project.created_at.desc())
 
     projects = session.exec(stmt).all()
     return [_load_project_read(p, session) for p in projects]
+
+
+@router.post("/join", response_model=ProjectRead)
+def join_project_by_code(
+    payload: ProjectJoinByCodeRequest,
+    session: Session = Depends(get_session),
+    current_user: Optional[User] = Depends(get_optional_current_user),
+) -> ProjectRead:
+    """Join an existing group project using its 8-character invite code."""
+    if current_user is None:
+        raise HTTPException(status_code=401, detail="Sign in to join a team project.")
+
+    project = session.exec(
+        select(Project).where(Project.invite_code == payload.invite_code)
+    ).first()
+    if project is None:
+        raise HTTPException(status_code=404, detail="Invalid project invite code.")
+
+    _ensure_project_team_setup(project, session)
+
+    existing = session.exec(
+        select(ProjectMember).where(
+            ProjectMember.project_id == project.id,
+            ProjectMember.user_id == current_user.id,
+        )
+    ).first()
+
+    if existing is None:
+        session.add(
+            ProjectMember(
+                project_id=project.id,
+                user_id=current_user.id,
+                assigned_subsystem=payload.assigned_subsystem,
+                role="member",
+            )
+        )
+    elif payload.assigned_subsystem is not None:
+        existing.assigned_subsystem = payload.assigned_subsystem
+        session.add(existing)
+
+    if payload.assigned_subsystem is not None:
+        _auto_assign_subsystem_steps(
+            project.id, current_user.id, payload.assigned_subsystem, session
+        )
+
+    session.commit()
+    session.refresh(project)
+    return _load_project_read(project, session)
 
 
 @router.post("/discover", response_model=ProjectDiscoverResponse)
@@ -249,6 +465,7 @@ def discover_project(
             plan_summary=discovery.vision_summary,
             status=ProjectStatusEnum.DRAFT,
             current_step_order=1,
+            invite_code=_generate_invite_code(),
         )
 
     session.add(project)
@@ -295,6 +512,9 @@ def generate_steps(
             project.discovery_notes = cleaned_notes
 
     effective_description = _compose_effective_description(project)
+    team_ctx = _build_team_context(project, session, current_user)
+    if team_ctx:
+        effective_description = f"{effective_description}\n\n{team_ctx}"
 
     # Call the LLM service (preserves 2-argument contract for mocks/spies)
     try:
@@ -315,7 +535,13 @@ def generate_steps(
     for b in old_bom:
         session.delete(b)
 
-    # Persist new steps
+    sub_owner_map = {
+        m.assigned_subsystem: m.user_id
+        for m in _load_project_members(project_id, session)
+        if m.assigned_subsystem is not None
+    }
+
+    # Persist new steps (pre-assigning to teammate owning that subsystem if set)
     for step_data in plan.steps:
         step = ProjectStep(
             project_id=project_id,
@@ -327,6 +553,7 @@ def generate_steps(
             safety_level=step_data.safety_level,
             requires_steward_signoff=step_data.requires_steward_signoff,
             safety_notes=step_data.safety_notes,
+            assigned_to_user_id=sub_owner_map.get(step_data.subsystem),
         )
         session.add(step)
 
@@ -395,8 +622,8 @@ def project_chat(
     current_user: Optional[User] = Depends(get_optional_current_user),
 ):
     """
-    Explicit user-triggered chat endpoint. Passes project context (+ optional active step)
-    and conversation history to Gemini.
+    Explicit user-triggered chat endpoint. Passes project context (+ optional active step
+    and team section context) and conversation history to Gemini.
 
     CRITICAL: Only reachable via an explicit POST from the user pressing "Send".
     """
@@ -424,8 +651,204 @@ def project_chat(
         }
         if active_step is not None:
             chat_kwargs["active_step"] = active_step
+        team_ctx = _build_team_context(project, session, current_user)
+        if team_ctx:
+            chat_kwargs["team_context"] = team_ctx
         reply = gemini.project_chat(**chat_kwargs)
     except GeminiServiceError as exc:
         return _gemini_error_response(exc, "chat")
 
     return ProjectChatResponse(reply=reply)
+
+
+# ---------------------------------------------------------------------------
+# Group Project Collaboration & Teammate Ownership (Phase 6)
+# ---------------------------------------------------------------------------
+
+
+@router.get("/{project_id}/members", response_model=list[ProjectMemberRead])
+def list_project_members(
+    project_id: int,
+    session: Session = Depends(get_session),
+    current_user: Optional[User] = Depends(get_optional_current_user),
+) -> list[ProjectMemberRead]:
+    """List teammates on a project (owner + invited members). Zero LLM calls."""
+    project = _get_authorized_project(project_id, session, current_user)
+    _ensure_project_team_setup(project, session)
+    return _load_project_members(project_id, session)
+
+
+@router.post("/{project_id}/members", status_code=201, response_model=ProjectRead)
+def add_project_member(
+    project_id: int,
+    payload: ProjectMemberAddRequest,
+    session: Session = Depends(get_session),
+    current_user: Optional[User] = Depends(get_optional_current_user),
+) -> ProjectRead:
+    """Invite a teammate by email or join a specific project using its invite_code."""
+    if payload.invite_code and not payload.email:
+        if current_user is None:
+            raise HTTPException(
+                status_code=401, detail="Sign in to join a team project."
+            )
+        project = session.get(Project, project_id)
+        if project is None:
+            raise HTTPException(status_code=404, detail="Project not found")
+        _ensure_project_team_setup(project, session)
+
+        cleaned_code = payload.invite_code.strip().upper()
+        if not project.invite_code or project.invite_code.upper() != cleaned_code:
+            raise HTTPException(status_code=403, detail="Invalid project invite code.")
+
+        dup = session.exec(
+            select(ProjectMember).where(
+                ProjectMember.project_id == project_id,
+                ProjectMember.user_id == current_user.id,
+            )
+        ).first()
+        if dup is not None:
+            raise HTTPException(
+                status_code=409,
+                detail="You are already a member of this project.",
+            )
+
+        session.add(
+            ProjectMember(
+                project_id=project_id,
+                user_id=current_user.id,
+                assigned_subsystem=payload.assigned_subsystem,
+                role="member",
+            )
+        )
+        if payload.assigned_subsystem is not None:
+            _auto_assign_subsystem_steps(
+                project_id, current_user.id, payload.assigned_subsystem, session
+            )
+        session.commit()
+        session.refresh(project)
+        return _load_project_read(project, session)
+
+    if payload.email and payload.email.strip():
+        project = _get_authorized_project(project_id, session, current_user)
+        _ensure_project_team_setup(project, session)
+
+        target_email = payload.email.strip().lower()
+        users = session.exec(select(User)).all()
+        target_user = next(
+            (u for u in users if u.email.strip().lower() == target_email),
+            None,
+        )
+        if target_user is None:
+            raise HTTPException(
+                status_code=404,
+                detail=f"No registered Wally account found for {target_email}. Ask them to create an account first.",
+            )
+
+        existing = session.exec(
+            select(ProjectMember).where(
+                ProjectMember.project_id == project_id,
+                ProjectMember.user_id == target_user.id,
+            )
+        ).first()
+        if existing is not None:
+            raise HTTPException(
+                status_code=409,
+                detail=f"{target_user.name} is already on this project team.",
+            )
+
+        session.add(
+            ProjectMember(
+                project_id=project_id,
+                user_id=target_user.id,
+                assigned_subsystem=payload.assigned_subsystem,
+                role="member",
+            )
+        )
+        if payload.assigned_subsystem is not None:
+            _auto_assign_subsystem_steps(
+                project_id, target_user.id, payload.assigned_subsystem, session
+            )
+        session.commit()
+        session.refresh(project)
+        return _load_project_read(project, session)
+
+    raise HTTPException(
+        status_code=422,
+        detail="Provide either teammate email or project invite_code.",
+    )
+
+
+@router.patch("/{project_id}/members/{user_id}", response_model=ProjectRead)
+def update_project_member(
+    project_id: int,
+    user_id: int,
+    payload: ProjectMemberUpdateRequest,
+    session: Session = Depends(get_session),
+    current_user: Optional[User] = Depends(get_optional_current_user),
+) -> ProjectRead:
+    """Assign or update a teammate's subsystem section lead."""
+    project = _get_authorized_project(project_id, session, current_user)
+    _ensure_project_team_setup(project, session)
+
+    member = session.exec(
+        select(ProjectMember).where(
+            ProjectMember.project_id == project_id,
+            ProjectMember.user_id == user_id,
+        )
+    ).first()
+    if member is None:
+        raise HTTPException(status_code=404, detail="Team member not found")
+
+    member.assigned_subsystem = payload.assigned_subsystem
+    session.add(member)
+
+    if payload.auto_assign_steps and payload.assigned_subsystem is not None:
+        _auto_assign_subsystem_steps(
+            project_id, user_id, payload.assigned_subsystem, session
+        )
+
+    session.commit()
+    session.refresh(project)
+    return _load_project_read(project, session)
+
+
+@router.delete("/{project_id}/members/{user_id}", response_model=ProjectRead)
+def remove_project_member(
+    project_id: int,
+    user_id: int,
+    session: Session = Depends(get_session),
+    current_user: Optional[User] = Depends(get_optional_current_user),
+) -> ProjectRead:
+    """Remove a non-owner teammate and clear their step assignments."""
+    project = _get_authorized_project(project_id, session, current_user)
+    _ensure_project_team_setup(project, session)
+
+    if project.student_id == user_id:
+        raise HTTPException(
+            status_code=400,
+            detail="Cannot remove the project owner.",
+        )
+
+    member = session.exec(
+        select(ProjectMember).where(
+            ProjectMember.project_id == project_id,
+            ProjectMember.user_id == user_id,
+        )
+    ).first()
+    if member is None:
+        raise HTTPException(status_code=404, detail="Team member not found")
+
+    assigned_steps = session.exec(
+        select(ProjectStep).where(
+            ProjectStep.project_id == project_id,
+            ProjectStep.assigned_to_user_id == user_id,
+        )
+    ).all()
+    for step in assigned_steps:
+        step.assigned_to_user_id = None
+        session.add(step)
+
+    session.delete(member)
+    session.commit()
+    session.refresh(project)
+    return _load_project_read(project, session)
