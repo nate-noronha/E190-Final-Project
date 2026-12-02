@@ -71,6 +71,8 @@
   let chatHistory = [];
   let lastFailedChatPayload = null;
   let currentUser = null;
+  // Sign-in UI is shown only when the server reports AUTH_ENABLED=true.
+  let authEnabled = false;
   let authMode = "login";
 
   // Phase 3 Workspace Mode, Discovery, Plan Overview & Build Mode DOM Elements
@@ -713,6 +715,12 @@
      6. USER MANAGEMENT & AUTHENTICATION (PRIVATE ACCOUNTS)
      ========================================================================== */
   function renderAccountPanel() {
+    const accountPanel = document.getElementById("account-panel");
+    if (!authEnabled) {
+      accountPanel?.setAttribute("hidden", "");
+      return;
+    }
+    accountPanel?.removeAttribute("hidden");
     if (currentUser) {
       btnOpenAuth?.setAttribute("hidden", "");
       if (accountUserLabel) {
@@ -842,6 +850,7 @@
         return;
       }
       const status = await res.json();
+      authEnabled = status?.auth_enabled !== false;
       if (status?.authenticated && status.user) {
         currentUser = status.user;
         currentActiveStudentId = status.user.id;

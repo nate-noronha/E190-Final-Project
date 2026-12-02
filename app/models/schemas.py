@@ -63,6 +63,7 @@ class AuthLoginRequest(BaseModel):
 class AuthStatusResponse(BaseModel):
     authenticated: bool
     user: Optional[UserRead] = None
+    auth_enabled: bool = True
 
 
 class HealthResponse(BaseModel):
