@@ -23,6 +23,7 @@ from app.services.auth import (
     create_session_token,
     get_optional_current_user,
     hash_password,
+    is_auth_enabled,
     verify_password,
 )
 
@@ -113,10 +114,15 @@ def logout_user(response: Response) -> dict[str, str]:
 def get_auth_status(
     current_user: Optional[User] = Depends(get_optional_current_user),
 ) -> AuthStatusResponse:
-    """Return the current authenticated user's profile, or authenticated=False."""
+    """Return the current authenticated user's profile, or authenticated=False.
+
+    `auth_enabled` tells the frontend whether to show sign-in controls at all.
+    """
+    auth_enabled = is_auth_enabled()
     if current_user is None:
-        return AuthStatusResponse(authenticated=False, user=None)
+        return AuthStatusResponse(authenticated=False, user=None, auth_enabled=auth_enabled)
     return AuthStatusResponse(
         authenticated=True,
         user=UserRead.model_validate(current_user),
+        auth_enabled=auth_enabled,
     )

@@ -11,10 +11,12 @@ import time
 from typing import Optional
 
 from fastapi import Depends, HTTPException, Request
-from sqlmodel import Session
+from sqlalchemy.exc import IntegrityError
+from sqlmodel import Session, select
 
 from app.database import get_session
 from app.models.domain import User
+from app.models.enums import RoleEnum
 
 SESSION_COOKIE_NAME = "wally_session"
 SESSION_TTL_SECONDS = 60 * 60 * 24 * 7  # 7 days
@@ -101,11 +103,49 @@ def verify_session_token(token: Optional[str]) -> Optional[int]:
         return None
 
 
+# ---------------------------------------------------------------------------
+# Auth toggle
+# ---------------------------------------------------------------------------
+# Sign-in is temporarily OFF by default (class demo). While off, every request
+# acts as one shared demo Student account, so projects/chat work with no login.
+# Set AUTH_ENABLED=true to restore private accounts; no other change is needed.
+
+DEMO_USER_EMAIL = "demo-student@wally.local"
+DEMO_USER_NAME = "Demo Student"
+
+
+def is_auth_enabled() -> bool:
+    return os.getenv("AUTH_ENABLED", "false").strip().lower() in {"1", "true", "yes", "on"}
+
+
+def get_or_create_demo_user(session: Session) -> User:
+    """Return the shared demo Student, creating (and committing) it on first use."""
+    user = session.exec(select(User).where(User.email == DEMO_USER_EMAIL)).first()
+    if user is not None:
+        return user
+    user = User(name=DEMO_USER_NAME, email=DEMO_USER_EMAIL, role=RoleEnum.STUDENT)
+    session.add(user)
+    try:
+        session.commit()
+    except IntegrityError:
+        # Another request created it concurrently; use that row.
+        session.rollback()
+        return session.exec(select(User).where(User.email == DEMO_USER_EMAIL)).one()
+    session.refresh(user)
+    return user
+
+
 def get_optional_current_user(
     request: Request,
     session: Session = Depends(get_session),
 ) -> Optional[User]:
-    """Resolve the signed-in User from the session cookie, or None if unauthenticated."""
+    """Resolve the signed-in User from the session cookie, or None if unauthenticated.
+
+    When auth is disabled, always returns the shared demo Student.
+    """
+    if not is_auth_enabled():
+        return get_or_create_demo_user(session)
+
     token = request.cookies.get(SESSION_COOKIE_NAME)
     user_id = verify_session_token(token)
     if user_id is None:

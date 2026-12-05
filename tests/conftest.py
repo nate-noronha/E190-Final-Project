@@ -27,6 +27,8 @@ TEST_DB_URL = os.getenv(
 def set_test_database_url():
     """Ensure DATABASE_URL points at the test database for the entire session."""
     os.environ["DATABASE_URL"] = TEST_DB_URL
+    # The suite exercises private accounts; demo (auth-off) mode has its own tests.
+    os.environ["AUTH_ENABLED"] = "true"
     yield
     # Leave the env var set; teardown handled per-test via reset_engine
 
