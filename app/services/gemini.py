@@ -528,6 +528,7 @@ class GeminiService:
         user_message: str,
         active_step=None,
         subsystem_focus: Optional[str] = None,
+        team_context: Optional[str] = None,
     ) -> str:
         """Answer a follow-up question about a student's fabrication project.
 
@@ -540,6 +541,7 @@ class GeminiService:
             user_message: The student's latest question.
             active_step: Optional ProjectStep currently open in Step-by-Step Build Mode.
             subsystem_focus: Optional subsystem focus lens for forked chat branches.
+            team_context: Optional team roster & subsystem handoff context string.
 
         Returns:
             Plain-text reply from Gemini.
@@ -604,6 +606,15 @@ class GeminiService:
                     "tolerances, and diagnostics while calling out handoff interfaces with other subsystems.\n"
                 )
 
+        team_block = ""
+        if team_context and str(team_context).strip():
+            team_block = (
+                "\n## Team Ownership & Handoff Context\n"
+                f"{str(team_context).strip()}\n"
+                "Tailor actionable guidance to the current teammate's assigned section and "
+                "explicitly highlight mechanical/electrical/firmware handoff interfaces with other teammates.\n"
+            )
+
         system_with_context = (
             f"{_SYSTEM_PROMPT}\n\n"
             f"## Current Project Context\n"
@@ -612,6 +623,7 @@ class GeminiService:
             f"Steps:\n{steps_text or '(no steps generated yet)'}\n"
             f"{active_step_block}"
             f"{focus_block}"
+            f"{team_block}"
         )
 
         # Convert history dicts → google-genai Content objects

@@ -576,3 +576,43 @@ def test_phase5_forkable_chat_elements():
     assert "/fork" in js
     assert "subsystem_focus" in js
     assert "is_inherited" in js
+
+
+def test_phase6_group_projects_and_progress_bar_elements():
+    """Assert semantic Phase 6 progress bar, team panel, and zero-div markup."""
+    content = TEMPLATE_PATH.read_text(encoding="utf-8")
+    collector = StrictTagCollector()
+    collector.feed(content)
+
+    assert "div" not in collector.tags
+    for expected_id in (
+        "project-progress-strip",
+        "progress-strip-label",
+        "progress-strip-cheer",
+        "project-motivation-progress",
+        "progress-subsystem-minis",
+        "build-step-scope-nav",
+        "btn-scope-all-steps",
+        "btn-scope-my-steps",
+        "drawer-team-section",
+        "team-invite-code",
+        "team-members-list",
+        "team-invite-form",
+        "team-join-form",
+    ):
+        assert expected_id in collector.element_ids
+
+    css = CSS_PATH.read_text(encoding="utf-8")
+    for expected_css in (
+        ".project-progress-strip",
+        ".motivation-progress",
+        ".drawer-team-section",
+        ".build-step-scope-nav",
+    ):
+        assert expected_css in css
+
+    js = JS_PATH.read_text(encoding="utf-8")
+    assert "/api/projects/join" in js
+    assert "/members" in js
+    assert "/assign" in js
+    assert "buildStepScope" in js
