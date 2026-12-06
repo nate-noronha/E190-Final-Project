@@ -119,6 +119,42 @@ def init_db():
                     text("ALTER TABLE project_steps ADD COLUMN assigned_to_user_id INTEGER")
                 )
 
+    if "project_bom_items" in table_names:
+        bom_cols = {col["name"] for col in inspector.get_columns("project_bom_items")}
+        bom_migrations = []
+        if "digikey_part_number" not in bom_cols:
+            bom_migrations.append(
+                "ALTER TABLE project_bom_items ADD COLUMN digikey_part_number VARCHAR(120)"
+            )
+        if "manufacturer_part_number" not in bom_cols:
+            bom_migrations.append(
+                "ALTER TABLE project_bom_items ADD COLUMN manufacturer_part_number VARCHAR(120)"
+            )
+        if "unit_price_usd" not in bom_cols:
+            bom_migrations.append(
+                "ALTER TABLE project_bom_items ADD COLUMN unit_price_usd DOUBLE PRECISION"
+            )
+        if "stock_available" not in bom_cols:
+            bom_migrations.append(
+                "ALTER TABLE project_bom_items ADD COLUMN stock_available INTEGER"
+            )
+        if "product_url" not in bom_cols:
+            bom_migrations.append(
+                "ALTER TABLE project_bom_items ADD COLUMN product_url VARCHAR(500)"
+            )
+        if "datasheet_url" not in bom_cols:
+            bom_migrations.append(
+                "ALTER TABLE project_bom_items ADD COLUMN datasheet_url VARCHAR(500)"
+            )
+        if "pinout_summary" not in bom_cols:
+            bom_migrations.append(
+                "ALTER TABLE project_bom_items ADD COLUMN pinout_summary TEXT"
+            )
+        if bom_migrations:
+            with engine.begin() as conn:
+                for ddl in bom_migrations:
+                    conn.execute(text(ddl))
+
 
 def get_session() -> Generator[Session, None, None]:
     """FastAPI dependency that yields a database session with automatic rollback on error."""
