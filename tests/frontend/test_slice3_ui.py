@@ -610,3 +610,36 @@ def test_phase6_group_projects_and_progress_bar_elements():
     assert "/members" in js
     assert "/assign" in js
     assert "buildStepScope" in js
+
+
+def test_phase7_hmc_scraper_and_digikey_elements():
+    """Phase 7 UI has DigiKey BOM lookup & Live HMC shop sync elements with zero <div>s."""
+    html = TEMPLATE_PATH.read_text(encoding="utf-8")
+    collector = StrictTagCollector()
+    collector.feed(html)
+
+    assert "div" not in collector.tags
+    for expected_id in (
+        "btn-enrich-all-digikey",
+        "digikey-action-status",
+        "btn-sync-hmc-shops",
+        "hmc-sync-status",
+        "hmc-equipment-section",
+        "hmc-equipment-list",
+        "hmc-equipment-count-badge",
+    ):
+        assert expected_id in collector.element_ids
+
+    css = CSS_PATH.read_text(encoding="utf-8")
+    for expected_css in (
+        ".digikey-toolbar",
+        ".btn-lookup-digikey",
+        ".hmc-equipment-list",
+        ".hmc-equipment-card",
+    ):
+        assert expected_css in css
+
+    js = JS_PATH.read_text(encoding="utf-8")
+    assert "/api/integrations/hmc/sync" in js
+    assert "/api/integrations/hmc/equipment" in js
+    assert "/bom/enrich-digikey" in js

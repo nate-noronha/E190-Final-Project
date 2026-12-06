@@ -3527,6 +3527,105 @@ select:focus-visible {
   }
 }
 
+/* ==========================================================================
+   11G. PHASE 7: HMC LIVE EQUIPMENT & DIGIKEY BOM ENRICHMENT
+   ========================================================================== */
+.digikey-toolbar,
+.hmc-sync-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem;
+  margin-bottom: 0.9rem;
+}
+
+.digikey-toolbar .btn-secondary-inline,
+.btn-lookup-digikey,
+.hmc-sync-bar .btn-action-primary {
+  min-height: 44px;
+}
+
+.btn-lookup-digikey {
+  margin-top: 0.35rem;
+  padding: 0.35rem 0.7rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  border-radius: 6px;
+  border: 1px solid var(--hmc-gold, #f0a020);
+  background: rgba(240, 160, 32, 0.14);
+  color: var(--hmc-gold, #f0a020);
+  cursor: pointer;
+}
+
+.btn-lookup-digikey:hover {
+  background: rgba(240, 160, 32, 0.28);
+}
+
+.bom-digikey-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-size: 0.8rem;
+}
+
+.bom-pinout-note {
+  display: block;
+  font-size: 0.75rem;
+  color: #d6d0c4;
+}
+
+.bom-dk-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.bom-dk-links a {
+  color: var(--hmc-gold, #f0a020);
+  font-weight: 600;
+  text-decoration: underline;
+}
+
+.hmc-equipment-section {
+  margin-bottom: 1.5rem;
+}
+
+.hmc-equipment-list {
+  list-style: none;
+  margin: 0.75rem 0 0;
+  padding: 0;
+  display: grid;
+  gap: 0.65rem;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+}
+
+.hmc-equipment-card {
+  background: var(--surface-elevated, #1c1a17);
+  border: 1px solid var(--border-subtle, #34302a);
+  border-radius: 10px;
+  padding: 0.85rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.hmc-equipment-card header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.hmc-equipment-card h4 {
+  margin: 0;
+  font-size: 0.92rem;
+}
+
+.hmc-equipment-cert {
+  font-size: 0.75rem;
+  color: var(--text-muted, #b8b2a6);
+}
+
 @media (min-width: 960px) {
   body.app-shell {
     flex-direction: row;

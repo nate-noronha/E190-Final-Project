@@ -16,12 +16,23 @@ from sqlalchemy import or_
 from sqlmodel import Session, select
 
 from app.database import get_session
+from app.integrations.digikey import (
+    DigiKeyConfigurationError,
+    DigiKeyNetworkError,
+    DigiKeyRateLimitError,
+    DigiKeyService,
+    DigiKeyServiceError,
+)
+from app.integrations.hmc_scraper import build_live_shop_context
 from app.models.domain import Project, ProjectBOMItem, ProjectMember, ProjectStep, User
-from app.models.enums import ProjectStatusEnum, SubsystemEnum
+from app.models.enums import BOMSourceStatusEnum, ProjectStatusEnum, SubsystemEnum
 from app.models.schemas import (
+    DigiKeyEnrichRequest,
+    DigiKeyEnrichResponse,
     DiscoveryQuestionRead,
     ErrorResponse,
     GenerateStepsRequest,
+    ProjectBOMItemRead,
     ProjectChatRequest,
     ProjectChatResponse,
     ProjectCreate,
@@ -34,6 +45,7 @@ from app.models.schemas import (
     ProjectProgressUpdate,
     ProjectRead,
 )
+from app.routers.integrations import get_digikey_service
 from app.services.auth import get_optional_current_user
 from app.services.gemini import (
     GeminiConfigurationError,
@@ -515,6 +527,9 @@ def generate_steps(
     team_ctx = _build_team_context(project, session, current_user)
     if team_ctx:
         effective_description = f"{effective_description}\n\n{team_ctx}"
+    shop_ctx = build_live_shop_context(session)
+    if shop_ctx:
+        effective_description = f"{effective_description}\n\n{shop_ctx}"
 
     # Call the LLM service (preserves 2-argument contract for mocks/spies)
     try:
@@ -852,3 +867,120 @@ def remove_project_member(
     session.commit()
     session.refresh(project)
     return _load_project_read(project, session)
+
+
+@router.post("/{project_id}/bom/enrich-digikey")
+def enrich_bom_with_digikey(
+    project_id: int,
+    payload: Optional[DigiKeyEnrichRequest] = Body(default=None),
+    session: Session = Depends(get_session),
+    digikey: DigiKeyService = Depends(get_digikey_service),
+    current_user: Optional[User] = Depends(get_optional_current_user),
+):
+    """Enrich external BOM items with live DigiKey pricing, datasheets, and pinouts."""
+    project = _get_authorized_project(project_id, session, current_user)
+
+    target_id = payload.bom_item_id if payload is not None else None
+    if target_id is not None:
+        items = session.exec(
+            select(ProjectBOMItem).where(
+                ProjectBOMItem.id == target_id,
+                ProjectBOMItem.project_id == project.id,
+            )
+        ).all()
+        if not items:
+            raise HTTPException(status_code=404, detail="BOM item not found")
+    else:
+        items = session.exec(
+            select(ProjectBOMItem).where(
+                ProjectBOMItem.project_id == project.id,
+                ProjectBOMItem.source_status
+                == BOMSourceStatusEnum.EXTERNAL_PURCHASE_NEEDED,
+            )
+        ).all()
+
+    if not items:
+        all_bom = session.exec(
+            select(ProjectBOMItem).where(ProjectBOMItem.project_id == project.id)
+        ).all()
+        return DigiKeyEnrichResponse(
+            enriched_count=0,
+            warnings=["No external BOM items need DigiKey lookup."],
+            bom_items=[ProjectBOMItemRead.model_validate(b) for b in all_bom],
+        )
+
+    enriched_count = 0
+    warnings: list[str] = []
+
+    for item in items:
+        try:
+            match = digikey.search_part(item.part_name)
+        except DigiKeyConfigurationError as exc:
+            return JSONResponse(
+                status_code=503,
+                content=ErrorResponse(
+                    error=exc.error_code,
+                    message=str(exc),
+                    detail="digikey-enrich",
+                ).model_dump(),
+            )
+        except DigiKeyRateLimitError as exc:
+            return JSONResponse(
+                status_code=429,
+                content=ErrorResponse(
+                    error=exc.error_code,
+                    message=str(exc),
+                    detail="digikey-enrich",
+                ).model_dump(),
+            )
+        except DigiKeyNetworkError as exc:
+            return JSONResponse(
+                status_code=504,
+                content=ErrorResponse(
+                    error=exc.error_code,
+                    message=str(exc),
+                    detail="digikey-enrich",
+                ).model_dump(),
+            )
+        except DigiKeyServiceError as exc:
+            return JSONResponse(
+                status_code=502,
+                content=ErrorResponse(
+                    error=exc.error_code,
+                    message=str(exc),
+                    detail="digikey-enrich",
+                ).model_dump(),
+            )
+
+        if not match:
+            warnings.append(f"No DigiKey match found for '{item.part_name}'.")
+            continue
+
+        item.digikey_part_number = match.get("digikey_part_number")
+        item.manufacturer_part_number = match.get("manufacturer_part_number")
+        item.unit_price_usd = match.get("unit_price_usd")
+        item.stock_available = match.get("stock_available")
+        item.product_url = match.get("product_url")
+        item.datasheet_url = match.get("datasheet_url")
+        item.pinout_summary = match.get("pinout_summary")
+        if item.digikey_part_number:
+            price_str = (
+                f" (${item.unit_price_usd:.2f} ea)"
+                if item.unit_price_usd is not None
+                else ""
+            )
+            item.external_purchase_note = (
+                f"DigiKey #{item.digikey_part_number}{price_str}"
+            )
+        session.add(item)
+        enriched_count += 1
+
+    session.commit()
+    all_bom = session.exec(
+        select(ProjectBOMItem).where(ProjectBOMItem.project_id == project.id)
+    ).all()
+    return DigiKeyEnrichResponse(
+        enriched_count=enriched_count,
+        warnings=warnings,
+        bom_items=[ProjectBOMItemRead.model_validate(b) for b in all_bom],
+    )

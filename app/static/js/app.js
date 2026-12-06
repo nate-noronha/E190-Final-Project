@@ -190,6 +190,14 @@
 
   let buildStepScope = "all";
 
+  // Phase 7 Live HMC Shops & DigiKey BOM Lookup DOM Elements
+  const btnEnrichAllDigikey = document.getElementById("btn-enrich-all-digikey");
+  const digikeyActionStatus = document.getElementById("digikey-action-status");
+  const btnSyncHmcShops = document.getElementById("btn-sync-hmc-shops");
+  const hmcSyncStatus = document.getElementById("hmc-sync-status");
+  const hmcEquipmentList = document.getElementById("hmc-equipment-list");
+  const hmcEquipmentCountBadge = document.getElementById("hmc-equipment-count-badge");
+
   // Auth & Account DOM Elements
   const btnOpenAuth = document.getElementById("btn-open-auth");
   const accountUserLabel = document.getElementById("account-user-label");
@@ -751,6 +759,7 @@
 
     if (targetTabId === "tab-stockroom") {
       loadInventoryItems();
+      loadHMCEquipment();
     }
   }
 
@@ -1161,16 +1170,56 @@
         ? `<span class="source-tag in-stock">[IN_STOCK_ON_CAMPUS]</span>`
         : `<span class="source-tag external">[EXTERNAL_PURCHASE_NEEDED]</span>`;
 
-      const sourcingNote = item.external_purchase_note
+      let sourcingHtml = item.external_purchase_note
         ? `<em>${escapeHtml(item.external_purchase_note)}</em>`
         : `<code>${escapeHtml(item.facility ? `Campus Stockroom (${item.facility.toUpperCase()})` : "HMC Inventory")}</code>`;
+
+      if (!isInStock) {
+        const dkBits = [];
+        if (item.digikey_part_number) {
+          const priceStr =
+            item.unit_price_usd != null ? ` • $${Number(item.unit_price_usd).toFixed(2)}` : "";
+          const stockStr =
+            item.stock_available != null ? ` (${item.stock_available} in stock)` : "";
+          dkBits.push(
+            `<code>${escapeHtml(item.digikey_part_number)}${escapeHtml(priceStr)}${escapeHtml(stockStr)}</code>`
+          );
+        }
+        if (item.pinout_summary) {
+          dkBits.push(`<small class="bom-pinout-note">Pinout/Specs: ${escapeHtml(item.pinout_summary)}</small>`);
+        }
+        const links = [];
+        if (item.product_url && /^https?:\/\//i.test(item.product_url)) {
+          links.push(
+            `<a href="${escapeHtml(item.product_url)}" target="_blank" rel="noopener noreferrer">DigiKey Page</a>`
+          );
+        }
+        if (item.datasheet_url && /^https?:\/\//i.test(item.datasheet_url)) {
+          links.push(
+            `<a href="${escapeHtml(item.datasheet_url)}" target="_blank" rel="noopener noreferrer">Datasheet PDF</a>`
+          );
+        }
+        if (links.length > 0) {
+          dkBits.push(`<span class="bom-dk-links">${links.join(" ")}</span>`);
+        }
+        if (currentProjectId && Number.isInteger(Number(item.id))) {
+          dkBits.push(
+            `<button type="button" class="btn-lookup-digikey" data-bom-id="${escapeHtml(String(item.id))}">${
+              item.digikey_part_number ? "Refresh DigiKey" : "Lookup on DigiKey"
+            }</button>`
+          );
+        }
+        if (dkBits.length > 0) {
+          sourcingHtml = `<section class="bom-digikey-meta">${dkBits.join("")}</section>`;
+        }
+      }
 
       tr.innerHTML = `
         <td><strong>${escapeHtml(item.part_name)}</strong></td>
         <td><kbd>[${escapeHtml((item.subsystem || item.facility || "MECHANICAL").toUpperCase())}]</kbd></td>
         <td><code>${escapeHtml(String(item.quantity_needed || 1))} pcs</code></td>
         <td>${statusTag}</td>
-        <td>${sourcingNote}</td>
+        <td>${sourcingHtml}</td>
       `;
 
       bomTableBody.appendChild(tr);
@@ -2732,6 +2781,158 @@
     const rawVal = activeStepAssignSelect.value;
     const assignedToUserId = rawVal ? parseInt(rawVal, 10) : null;
     await assignStepOwner(stepId, assignedToUserId);
+  });
+
+  /* ==========================================================================
+     10F. PHASE 7: LIVE HMC SHOPS SCRAPER & DIGIKEY BOM LOOKUP
+     ========================================================================== */
+  function showDigikeyStatus(msg, isError = false) {
+    if (!digikeyActionStatus) return;
+    if (!msg) {
+      digikeyActionStatus.textContent = "";
+      digikeyActionStatus.classList.remove("is-error");
+      digikeyActionStatus.setAttribute("hidden", "");
+      return;
+    }
+    digikeyActionStatus.textContent = msg;
+    digikeyActionStatus.classList.toggle("is-error", Boolean(isError));
+    digikeyActionStatus.removeAttribute("hidden");
+  }
+
+  async function enrichBOMWithDigikey(bomItemId = null) {
+    if (!currentProjectId) {
+      showDigikeyStatus("Generate or open a saved project before looking up DigiKey parts.", true);
+      return;
+    }
+    if (btnEnrichAllDigikey) btnEnrichAllDigikey.disabled = true;
+    showDigikeyStatus("Querying DigiKey API for pricing, datasheets & pinouts...");
+
+    try {
+      const res = await fetch(`/api/projects/${currentProjectId}/bom/enrich-digikey`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
+        credentials: "same-origin",
+        body: JSON.stringify(bomItemId != null ? { bom_item_id: Number(bomItemId) } : {}),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const msg = data.message || data.detail || `DigiKey lookup failed (HTTP ${res.status}).`;
+        showDigikeyStatus(msg, true);
+        return;
+      }
+      if (Array.isArray(data.bom_items)) {
+        if (currentProject) currentProject.bom_items = data.bom_items;
+        renderBOMTable(data.bom_items);
+      }
+      const warnSuffix =
+        Array.isArray(data.warnings) && data.warnings.length > 0
+          ? ` • ${data.warnings[0]}`
+          : "";
+      showDigikeyStatus(`Updated ${data.enriched_count || 0} part(s) via DigiKey.${warnSuffix}`);
+    } catch (err) {
+      showDigikeyStatus(err.message || "Network error querying DigiKey.", true);
+    } finally {
+      if (btnEnrichAllDigikey) btnEnrichAllDigikey.disabled = false;
+    }
+  }
+
+  function renderHMCEquipmentList(equipment) {
+    const items = Array.isArray(equipment) ? equipment : [];
+    if (hmcEquipmentCountBadge) {
+      hmcEquipmentCountBadge.textContent = `${items.length} TOOL${items.length === 1 ? "" : "S"} SYNCED`;
+    }
+    if (!hmcEquipmentList) return;
+    if (items.length === 0) {
+      hmcEquipmentList.innerHTML = `<li class="guide-empty-item">No synced equipment for this filter yet. Click "Sync Live HMC Shops" above.</li>`;
+      return;
+    }
+
+    hmcEquipmentList.innerHTML = items
+      .map((eq) => {
+        const fac = String(eq.facility || "makerspace").toUpperCase();
+        const cert = eq.required_cert
+          ? `<span class="hmc-equipment-cert">${escapeHtml(eq.required_cert)}</span>`
+          : "";
+        return `
+          <li class="hmc-equipment-card">
+            <header>
+              <span class="facility-badge">[${escapeHtml(fac)}]</span>
+              <span class="source-tag in-stock">${escapeHtml(String(eq.status || "operational").toUpperCase())}</span>
+            </header>
+            <h4>${escapeHtml(eq.name)}</h4>
+            ${cert}
+          </li>
+        `;
+      })
+      .join("");
+  }
+
+  async function loadHMCEquipment() {
+    if (!hmcEquipmentList) return;
+    const fac = facilitySelect?.value || "all";
+    const url =
+      fac && fac !== "all"
+        ? `/api/integrations/hmc/equipment?facility=${encodeURIComponent(fac)}`
+        : "/api/integrations/hmc/equipment";
+    try {
+      const res = await fetch(url, { headers: { Accept: "application/json" } });
+      if (!res.ok) return;
+      const list = await res.json();
+      renderHMCEquipmentList(list);
+    } catch (err) {
+      console.warn("Could not load HMC equipment:", err);
+    }
+  }
+
+  btnEnrichAllDigikey?.addEventListener("click", () => enrichBOMWithDigikey(null));
+
+  bomTableBody?.addEventListener("click", (e) => {
+    const btn = e.target.closest(".btn-lookup-digikey");
+    if (!btn) return;
+    const bomId = btn.dataset.bomId;
+    if (bomId) enrichBOMWithDigikey(bomId);
+  });
+
+  btnSyncHmcShops?.addEventListener("click", async () => {
+    if (btnSyncHmcShops) btnSyncHmcShops.disabled = true;
+    if (hmcSyncStatus) {
+      hmcSyncStatus.textContent = "Syncing live tools from make.hmc.edu & HMC Machine Shop...";
+    }
+    try {
+      const res = await fetch("/api/integrations/hmc/sync", {
+        method: "POST",
+        headers: { Accept: "application/json" },
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        if (hmcSyncStatus) {
+          hmcSyncStatus.textContent = data.detail || `Sync failed (HTTP ${res.status}).`;
+        }
+        return;
+      }
+      renderHMCEquipmentList(data.equipment || []);
+      await loadInventoryItems();
+      const warn =
+        Array.isArray(data.warnings) && data.warnings.length > 0
+          ? ` (${data.warnings[0]})`
+          : "";
+      if (hmcSyncStatus) {
+        hmcSyncStatus.textContent = `Synced ${data.synced_equipment_count || 0} tools & ${data.synced_inventory_count || 0} stock items.${warn}`;
+      }
+    } catch (err) {
+      if (hmcSyncStatus) {
+        hmcSyncStatus.textContent = err.message || "Network error syncing HMC shops.";
+      }
+    } finally {
+      if (btnSyncHmcShops) btnSyncHmcShops.disabled = false;
+    }
+  });
+
+  facilitySelect?.addEventListener("change", () => {
+    loadHMCEquipment();
   });
 
   /* ==========================================================================
