@@ -8,8 +8,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Righteous&family=Lexend:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/css/style.css?v=14">
-  <script src="/static/js/app.js?v=14" defer></script>
+  <link rel="stylesheet" href="/static/css/style.css?v=15">
+  <script src="/static/js/app.js?v=15" defer></script>
 </head>
 <body class="app-shell">
 
@@ -475,6 +475,13 @@
           <span class="subhead-badge" id="bom-items-count-badge">TOTAL ITEMS: 4</span>
         </header>
 
+        <section class="digikey-toolbar" aria-label="DigiKey BOM Enrichment">
+          <button type="button" id="btn-enrich-all-digikey" class="btn-secondary-inline">
+            Lookup External Parts on DigiKey
+          </button>
+          <p id="digikey-action-status" class="action-status-pill" role="status" aria-live="polite" hidden></p>
+        </section>
+
         <section class="table-container">
           <table class="stark-table" aria-label="BOM Inventory Audit Table">
             <thead>
@@ -541,6 +548,26 @@
         <h2 class="panel-title">CAMPUS STOCKROOM &bull; SHELF CATALOG</h2>
         <p class="panel-desc">Browse on-hand components, raw metal stock, fasteners, and microcontrollers across Harvey Mudd prototyping facilities.</p>
       </header>
+
+      <!-- Live HMC Makerspace & Machine Shop Sync (Phase 7) -->
+      <section class="hmc-sync-bar" aria-label="Live HMC Shop Synchronization">
+        <button type="button" id="btn-sync-hmc-shops" class="btn-action-primary">
+          Sync Live HMC Shops &rarr;
+        </button>
+        <p id="hmc-sync-status" class="action-status-pill" role="status" aria-live="polite">
+          Click Sync to pull live tool availability from make.hmc.edu &amp; HMC Machine Shop.
+        </p>
+      </section>
+
+      <section id="hmc-equipment-section" class="hmc-equipment-section" aria-label="Live HMC Shop Machines and Certifications">
+        <header class="section-subhead">
+          <h3 class="subhead-title">LIVE HMC SHOP MACHINES &amp; CERTIFICATIONS</h3>
+          <span id="hmc-equipment-count-badge" class="subhead-badge">0 TOOLS SYNCED</span>
+        </header>
+        <ul id="hmc-equipment-list" class="hmc-equipment-list">
+          <li class="guide-empty-item">Click &ldquo;Sync Live HMC Shops&rdquo; above to fetch real Makerspace &amp; Machine Shop machines.</li>
+        </ul>
+      </section>
 
       <!-- Inventory Search & Facility Filter Form -->
       <form class="stark-form inventory-filter-form" onsubmit="return false;">

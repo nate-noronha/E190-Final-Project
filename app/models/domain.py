@@ -94,6 +94,13 @@ class ProjectBOMItem(SQLModel, table=True):
         default=None, foreign_key="inventory_items.id"
     )
     external_purchase_note: Optional[str] = Field(default=None)
+    digikey_part_number: Optional[str] = Field(default=None, max_length=120)
+    manufacturer_part_number: Optional[str] = Field(default=None, max_length=120)
+    unit_price_usd: Optional[float] = Field(default=None)
+    stock_available: Optional[int] = Field(default=None)
+    product_url: Optional[str] = Field(default=None, max_length=500)
+    datasheet_url: Optional[str] = Field(default=None, max_length=500)
+    pinout_summary: Optional[str] = Field(default=None)
 
 
 class ChatThread(SQLModel, table=True):
@@ -131,3 +138,16 @@ class ProjectMember(SQLModel, table=True):
     assigned_subsystem: Optional[SubsystemEnum] = Field(default=None, index=True)
     role: str = Field(default="member", max_length=32)
     joined_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+
+class MachineEquipment(SQLModel, table=True):
+    __tablename__ = "machine_equipment"
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    name: str = Field(min_length=1, max_length=200, index=True)
+    facility: FacilityEnum = Field(index=True)
+    status: str = Field(default="operational", max_length=64)
+    required_cert: Optional[str] = Field(default=None, max_length=200)
+    description: Optional[str] = Field(default=None)
+    source_url: str = Field(max_length=500)
+    last_synced_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))

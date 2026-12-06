@@ -357,3 +357,22 @@ This document records architectural decisions, test verification results, user i
 - **Verification**:
   - Added 3 backend tests in `tests/backend/test_phase6_group_projects.py` (`team_context` prompt injection, full invite/join-code/step-assign/member-remove/shared-Sync/`403`-outsider/`reset_engine()` lifecycle, and idempotent Phase 6 SQLite column migration) plus `test_phase6_group_projects_and_progress_bar_elements` in `tests/frontend/test_slice3_ui.py`.
   - Verified JavaScript syntax (`node --check app/static/js/app.js`) and full test suite: **120/120 passed in 5.86s**.
+
+---
+
+## 2026-12-05: Wally v2 — Phase 7 (Live HMC Makerspace/Machine Shop Scraper & DigiKey API)
+
+- **Branch**: `feat/phase-7-hmc-scraper-digikey`
+- **Deliverables Implemented**:
+  - **Live HMC Shop Scraper (`app/integrations/hmc_scraper.py`, `app/models/domain.py`, `app/routers/integrations.py`, `app/routers/projects.py`)**:
+    - Added `MachineEquipment` table and `HMCScraperService`, fetching public Makerspace tool certifications from `https://make.hmc.edu/api/v3/certification` (22 live tools) plus Metal Shop (11 machines) and Wood Shop (13 machines) equipment from `https://sites.google.com/g.hmc.edu/hmc-machine-shop/`, while honestly reporting `HTTP 401` on SSO-gated `/api/v3/inventory` unless `HMC_MAKERSPACE_COOKIE` is supplied.
+    - Added `GET /api/integrations/hmc/equipment` (DB-only read) and explicit-trigger `POST /api/integrations/hmc/sync`, and injected `build_live_shop_context()` into `generate-steps` for Gemini plan generation.
+  - **DigiKey Product Information v4 Integration (`app/integrations/digikey.py`, `app/database.py`, `app/models/schemas.py`, `app/routers/projects.py`)**:
+    - Built `DigiKeyService` using OAuth2 client credentials + v4 Keyword Search (`DIGIKEY_CLIENT_ID`, `DIGIKEY_CLIENT_SECRET`, `DIGIKEY_USE_SANDBOX` via env vars only) to fetch DigiKey part numbers, unit pricing, stock counts, product/datasheet PDF URLs, and pinout/electrical summaries.
+    - Added 7 nullable enrichment columns to `ProjectBOMItem` with idempotent `init_db()` migrations and `POST /api/projects/{id}/bom/enrich-digikey` (returning honest `503 DIGIKEY_NOT_CONFIGURED` when keys are absent).
+  - **Semantic UI Updates (`app/templates/index.html`, `app/static/css/style.css`, `app/static/js/app.js`)**:
+    - Added **"Lookup External Parts on DigiKey"** + per-row **"Lookup on DigiKey"** buttons, datasheet/pinout metadata in the BOM table, and **"Sync Live HMC Shops"** + live equipment cards in the Campus Stockroom tab (`?v=15`, zero `<div>` tags).
+- **Verification**:
+  - Added 4 backend tests in `tests/backend/test_phase7_integrations.py` and `test_phase7_hmc_scraper_and_digikey_elements` in `tests/frontend/test_slice3_ui.py`.
+  - Verified live HMC scraper against `make.hmc.edu` and `sites.google.com/g.hmc.edu/hmc-machine-shop` (**46 live tools/machines** synced cleanly).
+  - Verified JavaScript syntax (`node --check app/static/js/app.js`) and full test suite: **125/125 passed in 5.89s**.

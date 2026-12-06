@@ -110,6 +110,13 @@ class ProjectBOMItemRead(BaseModel):
     source_status: BOMSourceStatusEnum
     inventory_item_id: Optional[int] = None
     external_purchase_note: Optional[str] = None
+    digikey_part_number: Optional[str] = None
+    manufacturer_part_number: Optional[str] = None
+    unit_price_usd: Optional[float] = None
+    stock_available: Optional[int] = None
+    product_url: Optional[str] = None
+    datasheet_url: Optional[str] = None
+    pinout_summary: Optional[str] = None
 
     model_config = {"from_attributes": True}
 
@@ -395,4 +402,53 @@ class CADExportStubResponse(BaseModel):
     part_name: str
     download_stub_url: str
     note: str
+
+
+# ---------------------------------------------------------------------------
+# Phase 7: Live HMC Shop Scraper & DigiKey API DTOs
+# ---------------------------------------------------------------------------
+
+
+class MachineEquipmentRead(BaseModel):
+    id: int
+    name: str
+    facility: FacilityEnum
+    status: str
+    required_cert: Optional[str] = None
+    description: Optional[str] = None
+    source_url: str
+    last_synced_at: datetime
+
+    model_config = {"from_attributes": True}
+
+
+class HMCSourceSyncResult(BaseModel):
+    source: str
+    url: str
+    status: str
+    items_found: int = 0
+    note: Optional[str] = None
+
+
+class HMCSyncResponse(BaseModel):
+    synced_equipment_count: int
+    synced_inventory_count: int
+    sources: list[HMCSourceSyncResult] = []
+    warnings: list[str] = []
+    equipment: list[MachineEquipmentRead] = []
+
+
+class DigiKeyStatusResponse(BaseModel):
+    configured: bool
+    sandbox: bool
+
+
+class DigiKeyEnrichRequest(BaseModel):
+    bom_item_id: Optional[int] = None
+
+
+class DigiKeyEnrichResponse(BaseModel):
+    enriched_count: int
+    warnings: list[str] = []
+    bom_items: list[ProjectBOMItemRead] = []
 

@@ -49,7 +49,7 @@ def clean_tables():
         conn.execute(
             __import__("sqlalchemy").text(
                 "TRUNCATE TABLE chat_messages, chat_threads, project_members, project_bom_items, "
-                "project_steps, inventory_items, projects, users RESTART IDENTITY CASCADE"
+                "project_steps, machine_equipment, inventory_items, projects, users RESTART IDENTITY CASCADE"
             )
         )
         conn.commit()
