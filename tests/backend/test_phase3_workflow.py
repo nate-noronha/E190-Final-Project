@@ -502,3 +502,12 @@ def test_regenerating_a_saved_project_still_uses_generate_steps(client):
     assert first.status_code == 200 and again.status_code == 200
     assert len(again.json()["steps"]) == len(_sample_plan().steps)
 
+
+def test_plan_prompt_asks_for_digikey_friendly_part_names():
+    """External BOM parts must be named so DigiKey keyword search can find them."""
+    prompt = gemini_mod._SYSTEM_PROMPT
+    assert "DigiKey" in prompt
+    assert "manufacturer part number" in prompt
+    assert "One specific, purchasable component per BOM line" in prompt
+    assert "never write alternatives" in prompt
+    assert "external_purchase_note" in prompt

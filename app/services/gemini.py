@@ -274,6 +274,19 @@ When in doubt about a tool, default to `requires_steward_signoff: true`.
   is commonly stocked in the campus facilities above (e.g., standard resistors, M3 hardware, PLA filament).
   Otherwise use `external_purchase_needed`.
 - If a BOM item is associated with a specific campus facility, set `facility` accordingly.
+- Name `external_purchase_needed` parts so a DigiKey keyword search finds them:
+  - One specific, purchasable component per BOM line. Never bundle items
+    ("USB cable and wall adapter" must be two lines).
+  - Start `part_name` with the manufacturer part number when you know a real, common one,
+    followed by a short description, e.g. `"A000005 Arduino Nano board"`,
+    `"ESP32-DEVKITC-32E development board"`, `"4026 Adafruit STEMMA soil sensor"`,
+    `"TCRT5000 reflective IR sensor"`. Never invent part numbers; if unsure, use a precise
+    generic description (e.g. `"NEMA 17 stepper motor 42x40mm"`).
+  - Pick ONE option; never write alternatives like `"ESP8266 or ESP32"` in `part_name`.
+    Put acceptable substitutes in `external_purchase_note` instead.
+  - No hobbyist version tags (`"v1.2"`), marketing words, or parenthetical asides in `part_name`.
+  - Campus-stocked items (`in_stock_on_campus`) can keep plain generic names
+    (e.g. `"M3x10 socket head screws"`, `"PLA filament 1.75mm"`).
 - Include `block_diagram_mermaid`: a valid Mermaid flowchart starting with `flowchart LR` or
   `flowchart TD` connecting subsystems, power/signal/mechanical interfaces, and build phases
   (raw Mermaid text only — NO markdown ``` code fences, simple alphanumeric node IDs like

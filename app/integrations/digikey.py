@@ -38,6 +38,29 @@ _VERSION_TOKEN_RE = re.compile(r"\bv?\d+(\.\d+)+\b|\bv\d+\b", re.IGNORECASE)
 _PAREN_RE = re.compile(r"\([^)]*\)")
 
 
+_UNIT_TOKEN_RE = re.compile(
+    r"^\d+(\.\d+)?(mm|cm|in|v|a|ma|w|mah|rpm|g|kg|awg|ohm|k|uf|nf|pf)$|^m\d+(x\d+)?$|^\d+x\d+(mm)?$",
+    re.IGNORECASE,
+)
+
+
+def part_number_tokens(part_name: str, max_tokens: int = 2) -> list[str]:
+    """Tokens that look like manufacturer part numbers (letters + digits, 4+ chars).
+
+    Excludes sizes/units like "1.75mm", "M3x10", "42x40mm" and version tags.
+    """
+    out: list[str] = []
+    for raw in re.split(r"[\s,()/]+", str(part_name or "")):
+        tok = raw.strip(".-")
+        if len(tok) < 4 or not re.search(r"[A-Za-z]", tok) or not re.search(r"\d", tok):
+            continue
+        if _UNIT_TOKEN_RE.match(tok) or _VERSION_TOKEN_RE.fullmatch(tok):
+            continue
+        if tok not in out:
+            out.append(tok)
+    return out[:max_tokens]
+
+
 def keyword_candidates(part_name: str, max_candidates: int = 3) -> list[str]:
     """Return de-duplicated search keywords, most specific first.
 
@@ -125,7 +148,10 @@ def extract_pinout_summary(product: dict[str, Any]) -> Optional[str]:
 
 def parse_digikey_product(payload: dict[str, Any]) -> Optional[dict[str, Any]]:
     """Extract normalized part number, pricing, stock, datasheet, and pinout from v4 response."""
-    products = payload.get("Products")
+    # Prefer DigiKey's exact part-number matches over keyword relevance ranking
+    # (e.g. "A000005" -> Arduino Nano exact match, while Products[0] is a USB plug).
+    exact = payload.get("ExactMatches")
+    products = exact if isinstance(exact, list) and exact else payload.get("Products")
     if not isinstance(products, list) or not products:
         return None
 
@@ -254,13 +280,19 @@ class DigiKeyService:
         while "Capacitive Soil Moisture Sensor" does), so fall back through
         progressively simpler candidates until one matches.
         """
+        # A part-number token (e.g. "TCRT5000") is tried first, but only an
+        # exact DigiKey match is accepted for it; otherwise fall back to names.
+        for token in part_number_tokens(keyword):
+            match = self._search_keyword(token, exact_only=True)
+            if match:
+                return match
         for candidate in keyword_candidates(keyword):
             match = self._search_keyword(candidate)
             if match:
                 return match
         return None
 
-    def _search_keyword(self, keyword: str) -> Optional[dict[str, Any]]:
+    def _search_keyword(self, keyword: str, exact_only: bool = False) -> Optional[dict[str, Any]]:
         """Search DigiKey v4 Keyword endpoint and return normalized component metadata."""
         client_id, client_secret = self.get_credentials()
         if not client_id or not client_secret:
@@ -291,7 +323,10 @@ class DigiKeyService:
                         f"DigiKey API authorization failed (HTTP {resp.status_code})."
                     )
                 resp.raise_for_status()
-                return parse_digikey_product(resp.json())
+                data = resp.json()
+                if exact_only and not data.get("ExactMatches"):
+                    return None
+                return parse_digikey_product(data)
             except DigiKeyServiceError:
                 raise
             except httpx.TimeoutException as exc:
