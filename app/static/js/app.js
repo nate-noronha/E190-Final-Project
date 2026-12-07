@@ -1339,13 +1339,24 @@
      Large "thinking" loader shown while Gemini is working.
      Returns a handle with stop() that removes it and clears the timer.
      -------------------------------------------------------------------------- */
-  function createThinkingLoader(label, variant = "block") {
+  // Wally poses (cropped from the character sheet) used around the build flow.
+  const WALLY_POSES = {
+    pensive: "/static/img/wally/pensive.webp",
+    blueprint: "/static/img/wally/blueprint.webp",
+  };
+  const WALLY_FACE = "/static/img/wally/face.webp";
+
+  function createThinkingLoader(label, variant = "block", pose = null) {
     const el = document.createElement("section");
     el.className = `thinking-loader thinking-loader--${variant}`;
     el.setAttribute("role", "status");
     el.setAttribute("aria-live", "polite");
+    const visualHtml =
+      pose && WALLY_POSES[pose]
+        ? `<img class="wally-card thinking-wally" src="${WALLY_POSES[pose]}" alt="" width="196" height="196">`
+        : `<span class="thinking-spinner" aria-hidden="true"></span>`;
     el.innerHTML = `
-      <span class="thinking-spinner" aria-hidden="true"></span>
+      ${visualHtml}
       <p class="thinking-text">
         <strong class="thinking-label">${escapeHtml(label)}<span class="thinking-dots" aria-hidden="true"></span></strong>
         <small class="thinking-elapsed">0s elapsed</small>
@@ -2031,7 +2042,7 @@
     if (btnSendChat) btnSendChat.disabled = true;
     if (chatProgress) chatProgress.removeAttribute("hidden");
 
-    const loader = createThinkingLoader("Reviewing your idea & preparing clarifying questions", "inline");
+    const loader = createThinkingLoader("Wally is reviewing your idea & preparing questions", "inline", "pensive");
     const loaderItem = document.createElement("li");
     loaderItem.className = "chat-message chat-model chat-thinking";
     loaderItem.appendChild(loader.el);
@@ -2132,7 +2143,7 @@
     if (btnGenerateFullPlan) btnGenerateFullPlan.disabled = true;
     if (chatProgress) chatProgress.removeAttribute("hidden");
 
-    const loader = createThinkingLoader("Generating structured build plan & BOM", "block");
+    const loader = createThinkingLoader("Wally is drafting your build plan & parts list", "block", "blueprint");
     if (discoveryForm) {
       discoveryForm.prepend(loader.el);
     }
@@ -3490,6 +3501,7 @@
     li.innerHTML = `
       <article class="chat-bubble">
         <header class="chat-meta">
+          ${isUser ? "" : `<img class="chat-avatar" src="${WALLY_FACE}" alt="" width="28" height="28">`}
           <strong class="chat-author">${escapeHtml(authorLabel)}</strong>
           <time class="chat-time">${escapeHtml(timeLabel)}</time>
           ${inheritedTagHtml}
@@ -3606,7 +3618,7 @@
       ? `Analyzing Step ${stepLabelNum}: ${activeStep.title}`
       : "Generating response";
 
-    const chatLoader = createThinkingLoader(loaderLabel, "inline");
+    const chatLoader = createThinkingLoader(loaderLabel, "inline", "pensive");
     const chatLoaderItem = document.createElement("li");
     chatLoaderItem.className = "chat-message chat-model chat-thinking";
     chatLoaderItem.appendChild(chatLoader.el);
@@ -4056,9 +4068,49 @@
   /* ==========================================================================
      16. DOMContentLoaded INITIALIZATION (ZERO LLM CALLS)
      ========================================================================== */
+  /* --------------------------------------------------------------------------
+     Meet Wally intro: static dialog, shown once per browser (no LLM call).
+     -------------------------------------------------------------------------- */
+  const WALLY_INTRO_KEY = "wally-intro-seen-v1";
+  const wallyIntroModal = document.getElementById("wally-intro-modal");
+
+  function openWallyIntro() {
+    if (!wallyIntroModal) return;
+    if (typeof wallyIntroModal.showModal === "function") {
+      if (!wallyIntroModal.open) wallyIntroModal.showModal();
+    } else {
+      wallyIntroModal.setAttribute("open", "");
+    }
+  }
+
+  wallyIntroModal?.addEventListener("close", () => {
+    try {
+      localStorage.setItem(WALLY_INTRO_KEY, "1");
+    } catch (_) {
+      /* storage blocked: intro may show again next visit, which is harmless */
+    }
+    chatInput?.focus();
+  });
+  // Clicking the dimmed backdrop also closes the intro.
+  wallyIntroModal?.addEventListener("click", (e) => {
+    if (e.target === wallyIntroModal) wallyIntroModal.close();
+  });
+  document.getElementById("btn-meet-wally")?.addEventListener("click", openWallyIntro);
+
+  function maybeShowWallyIntro() {
+    let seen = false;
+    try {
+      seen = localStorage.getItem(WALLY_INTRO_KEY) === "1";
+    } catch (_) {
+      seen = false;
+    }
+    if (!seen) openWallyIntro();
+  }
+
   document.addEventListener("DOMContentLoaded", () => {
     // STRICT DIRECTIVE: Only invoke static relational / health endpoint
     checkBackendHealth();
     loadCurrentUser();
+    maybeShowWallyIntro();
   });
 })();
