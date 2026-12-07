@@ -1184,43 +1184,47 @@
         : `<code>${escapeHtml(item.facility ? `Campus Stockroom (${item.facility.toUpperCase()})` : "HMC Inventory")}</code>`;
 
       if (!isInStock) {
+        // Older rows have a part number but no saved status; treat those as found.
+        const dkStatus = item.digikey_status || (item.digikey_part_number ? "found" : null);
         const dkBits = [];
-        if (item.digikey_part_number) {
-          const priceStr =
-            item.unit_price_usd != null ? ` • $${Number(item.unit_price_usd).toFixed(2)}` : "";
-          const stockStr =
-            item.stock_available != null ? ` (${item.stock_available} in stock)` : "";
+
+        if (dkStatus === "found") {
+          dkBits.push(`<p class="bom-dk-status bom-dk-status--found">&#10003; Available on DigiKey</p>`);
+          const facts = [];
+          if (item.digikey_part_number) facts.push(`Part #${item.digikey_part_number}`);
+          if (item.unit_price_usd != null) facts.push(`$${Number(item.unit_price_usd).toFixed(2)} each`);
+          if (item.stock_available != null) {
+            facts.push(`${Number(item.stock_available).toLocaleString()} in stock`);
+          }
+          if (facts.length > 0) {
+            dkBits.push(`<code>${escapeHtml(facts.join(" • "))}</code>`);
+          }
+          if (item.pinout_summary) {
+            dkBits.push(`<small class="bom-pinout-note">Pinout/Specs: ${escapeHtml(item.pinout_summary)}</small>`);
+          }
+          if (item.datasheet_url && /^https?:\/\//i.test(item.datasheet_url)) {
+            dkBits.push(
+              `<span class="bom-dk-links"><a href="${escapeHtml(item.datasheet_url)}" target="_blank" rel="noopener noreferrer">Datasheet PDF</a></span>`
+            );
+          }
+          if (item.product_url && /^https?:\/\//i.test(item.product_url)) {
+            dkBits.push(
+              `<a class="btn-view-digikey" href="${escapeHtml(item.product_url)}" target="_blank" rel="noopener noreferrer">View on DigiKey <span aria-hidden="true">&#8599;</span><span class="sr-only"> (opens in a new tab)</span></a>`
+            );
+          }
+        } else if (dkStatus === "not_found") {
+          dkBits.push(`<p class="bom-dk-status bom-dk-status--missing">&#10007; Not found on DigiKey</p>`);
           dkBits.push(
-            `<code>${escapeHtml(item.digikey_part_number)}${escapeHtml(priceStr)}${escapeHtml(stockStr)}</code>`
+            `<small class="bom-pinout-note">Source this part from another supplier, or ask the stockroom for a substitute.</small>`
           );
+        } else {
+          dkBits.push(`<p class="bom-dk-status">Not checked on DigiKey yet</p>`);
+          if (item.external_purchase_note) {
+            dkBits.push(`<small class="bom-pinout-note">${escapeHtml(item.external_purchase_note)}</small>`);
+          }
         }
-        if (item.pinout_summary) {
-          dkBits.push(`<small class="bom-pinout-note">Pinout/Specs: ${escapeHtml(item.pinout_summary)}</small>`);
-        }
-        const links = [];
-        if (item.product_url && /^https?:\/\//i.test(item.product_url)) {
-          links.push(
-            `<a href="${escapeHtml(item.product_url)}" target="_blank" rel="noopener noreferrer">DigiKey Page</a>`
-          );
-        }
-        if (item.datasheet_url && /^https?:\/\//i.test(item.datasheet_url)) {
-          links.push(
-            `<a href="${escapeHtml(item.datasheet_url)}" target="_blank" rel="noopener noreferrer">Datasheet PDF</a>`
-          );
-        }
-        if (links.length > 0) {
-          dkBits.push(`<span class="bom-dk-links">${links.join(" ")}</span>`);
-        }
-        if (currentProjectId && Number.isInteger(Number(item.id))) {
-          dkBits.push(
-            `<button type="button" class="btn-lookup-digikey" data-bom-id="${escapeHtml(String(item.id))}">${
-              item.digikey_part_number ? "Refresh DigiKey" : "Lookup on DigiKey"
-            }</button>`
-          );
-        }
-        if (dkBits.length > 0) {
-          sourcingHtml = `<section class="bom-digikey-meta">${dkBits.join("")}</section>`;
-        }
+
+        sourcingHtml = `<section class="bom-digikey-meta">${dkBits.join("")}</section>`;
       }
 
       tr.innerHTML = `
@@ -2968,13 +2972,6 @@
   }
 
   btnEnrichAllDigikey?.addEventListener("click", () => enrichBOMWithDigikey(null));
-
-  bomTableBody?.addEventListener("click", (e) => {
-    const btn = e.target.closest(".btn-lookup-digikey");
-    if (!btn) return;
-    const bomId = btn.dataset.bomId;
-    if (bomId) enrichBOMWithDigikey(bomId);
-  });
 
   btnSyncHmcShops?.addEventListener("click", async () => {
     if (btnSyncHmcShops) btnSyncHmcShops.disabled = true;

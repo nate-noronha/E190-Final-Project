@@ -3596,25 +3596,50 @@ select:focus-visible {
 }
 
 .digikey-toolbar .btn-secondary-inline,
-.btn-lookup-digikey,
+.btn-view-digikey,
 .hmc-sync-bar .btn-action-primary {
   min-height: 44px;
 }
 
-.btn-lookup-digikey {
+.btn-view-digikey {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
   margin-top: 0.35rem;
   padding: 0.35rem 0.7rem;
   font-size: 0.75rem;
   font-weight: 700;
   border-radius: 6px;
-  border: 1px solid var(--hmc-gold, #f0a020);
-  background: rgba(240, 160, 32, 0.14);
-  color: var(--hmc-gold, #f0a020);
+  border: 1px solid var(--make-gold);
+  background: rgba(238, 157, 34, 0.14);
+  color: var(--make-gold);
+  text-decoration: none;
   cursor: pointer;
 }
 
-.btn-lookup-digikey:hover {
-  background: rgba(240, 160, 32, 0.28);
+.btn-view-digikey:hover {
+  background: rgba(238, 157, 34, 0.28);
+}
+
+.btn-view-digikey:focus-visible {
+  outline: 2px solid var(--make-gold);
+  outline-offset: 2px;
+}
+
+.bom-dk-status {
+  margin: 0;
+  font-weight: 700;
+  font-size: 0.82rem;
+  color: var(--make-soft);
+}
+
+.bom-dk-status--found {
+  color: var(--make-success-bright);
+}
+
+.bom-dk-status--missing {
+  color: var(--make-danger);
 }
 
 .bom-digikey-meta {

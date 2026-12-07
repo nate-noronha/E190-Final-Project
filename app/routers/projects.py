@@ -957,8 +957,11 @@ def enrich_bom_with_digikey(
 
         if not match:
             warnings.append(f"No DigiKey match found for '{item.part_name}'.")
+            item.digikey_status = "not_found"
+            session.add(item)
             continue
 
+        item.digikey_status = "found"
         item.digikey_part_number = match.get("digikey_part_number")
         item.manufacturer_part_number = match.get("manufacturer_part_number")
         item.unit_price_usd = match.get("unit_price_usd")
