@@ -115,6 +115,20 @@
   const activeStepInstructions = document.getElementById("active-step-instructions");
   const activeStepSafety = document.getElementById("active-step-safety");
   const activeStepSafetyText = document.getElementById("active-step-safety-text");
+  const activeStepFacilityText = document.getElementById("active-step-facility-text");
+
+  // Facility-level pre-flight reminders shown on every step in that space,
+  // in addition to any step-specific safety note from the plan.
+  const FACILITY_SAFETY_CHECKS = {
+    machine_shop:
+      "Machine Shop: only run machines you're checked out on. Wear safety glasses, tie back long hair and loose sleeves, and no gloves near rotating tools.",
+    wood_shop:
+      "Wood Shop: only use tools you're checked out on. Wear safety glasses and hearing protection, and keep hands clear of the blade path.",
+    makerspace:
+      "Makerspace: confirm you're trained on this machine before starting, and never leave a running laser cutter unattended.",
+    ee_stockroom:
+      "Electronics: power off before rewiring, wear eye protection while soldering, and work somewhere ventilated.",
+  };
   const buildCompleteBanner = document.getElementById("build-complete-banner");
   const btnPrevStep = document.getElementById("btn-prev-step");
   const btnAskAboutStep = document.getElementById("btn-ask-about-step");
@@ -1918,18 +1932,19 @@
     }
 
     const safetyNote = (step.safety_notes || "").trim();
+    const facilityCheck = FACILITY_SAFETY_CHECKS[String(step.facility || "").toLowerCase()] || "";
     if (activeStepSafety && activeStepSafetyText) {
-      if (safetyNote) {
-        activeStepSafetyText.textContent = safetyNote;
-        activeStepSafety.removeAttribute("hidden");
-      } else if (step.requires_steward_signoff) {
-        activeStepSafetyText.textContent =
-          "Verify machine guards, speed/feed setup, and required PPE with shop staff before operating equipment.";
-        activeStepSafety.removeAttribute("hidden");
-      } else {
-        activeStepSafetyText.textContent = "";
-        activeStepSafety.setAttribute("hidden", "");
+      let stepNote = safetyNote;
+      if (!stepNote && step.requires_steward_signoff) {
+        stepNote = "Verify machine guards, speed/feed setup, and required PPE with shop staff before operating equipment.";
       }
+      activeStepSafetyText.textContent = stepNote;
+      activeStepSafetyText.hidden = !stepNote;
+      if (activeStepFacilityText) {
+        activeStepFacilityText.textContent = facilityCheck;
+        activeStepFacilityText.hidden = !facilityCheck;
+      }
+      activeStepSafety.hidden = !(stepNote || facilityCheck);
     }
 
     const allDone = allSteps.length > 0 && allSteps.every((s) => Boolean(s.is_completed));
