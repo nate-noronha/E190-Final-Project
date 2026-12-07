@@ -415,3 +415,42 @@ This document records architectural decisions, test verification results, user i
   - Review and merge PR #24, then smoke-test on Railway with real Gemini keys, especially discovery → plan on a phone.
   - Run a short usability check with 2–3 students: can they get from a blank screen to their first build step without help?
   - Decide on the sidebar color, and whether CSV upload should be role-gated once accounts are re-enabled.
+
+---
+
+## 2026-12-06: Live-API Verification of the UI Review Changes
+
+- **Branch**: `feat/ui-review-fixes` (PR #24)
+- **Focus**: The earlier review ran with no LLM keys. This pass used the real Gemini and DigiKey keys from `.env` against a throwaway SQLite database. Every feature was driven in headless Chrome at 390×844 and 1440×900 to confirm the UI stays clean and clear with real model output.
+- **Exercised live**:
+  - Idea → Gemini discovery questions, including empty-answer validation and "I don't know".
+  - Gemini plan generation: 6–7 steps, BOM, block diagram, guides.
+  - Reopening saved projects; build mode; a step-scoped question to Wally.
+  - Complete/undo persisted on the server.
+  - Chat branching.
+  - Team invite (unknown and known email), subsystem leads, auto-assigned owners, member removal.
+  - DigiKey enrichment.
+  - Live HMC shop sync: 46 tools; inventory API honestly reports HTTP 401 behind SSO.
+  - CSV import, stockroom search, and the CAD placeholder.
+- **Bugs Found & Fixed**:
+  - **Team (pre-existing Phase 6 frontend/backend mismatches)**:
+    - The UI sent `subsystem_focus`, but the API expects `assigned_subsystem`, so chosen leads were silently dropped.
+    - The UI read `user_name`/`user_email` instead of `name`/`email`, so everyone displayed as "Teammate".
+    - The invite-by-email form was never un-hidden.
+    - The member-card markup didn't match the CSS class names.
+    - All fixed; removing a teammate now asks for confirmation.
+  - **DigiKey matched nothing**: LLM part names like "Capacitive Soil Moisture Sensor v1.2" return zero results, while simpler keywords match. `search_part()` now falls back through simplified keywords (`keyword_candidates()`, unit-tested), taking enrichment from 0/3 to 2/3 external parts. Because keyword search can return a plausible but wrong part, the UI labels results "Closest DigiKey match — check before ordering".
+  - **Parts list overflowed the 440px drawer**: now stacked cards, with the always-empty Subsystem column removed. A visually hidden `thead` escaping the drawer made the page taller; fixed by anchoring it in a positioned container and clipping the app shell (`overflow: clip`).
+  - **CAD tab overclaimed** "active and connected" for a placeholder bridge. It now says no CAD tool is connected.
+  - **Rendering and copy**: raw `###` headings in Wally replies now render as headings. Leftover "Fork from here" wording changed to "Branch". CSV import uses its status line instead of `alert()`.
+- **Workflow Polish from Live Use**:
+  - Sticky mobile primary action in every stage: Generate Full Plan → Start Build → Done · Next.
+  - The toast moves to the top on phones so it never covers that button.
+  - An Aesthetic filter chip, because generated plans use that subsystem.
+  - The sidebar lists newest first and labels abandoned discoveries "DRAFT • QUESTIONS PENDING".
+  - The team-steps toggle and owner dropdowns are hidden on solo projects.
+  - The drawer toggle hides while the drawer is open on desktop, so the top bar doesn't wrap.
+- **Verification**: **131/131 tests passed** (one new DigiKey keyword test), and `node --check` passes. Final sweep at both widths: no horizontal overflow and no page shift with the drawer open.
+- **Next Steps**:
+  - Consider asking Gemini for DigiKey-friendly part names (manufacturer part numbers) when generating the BOM.
+  - Decide whether discovery should create a saved project before the plan exists, since abandoned drafts accumulate in the sidebar.
