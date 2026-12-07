@@ -454,3 +454,22 @@ This document records architectural decisions, test verification results, user i
 - **Next Steps**:
   - Consider asking Gemini for DigiKey-friendly part names (manufacturer part numbers) when generating the BOM.
   - Decide whether discovery should create a saved project before the plan exists, since abandoned drafts accumulate in the sidebar.
+
+---
+
+## 2026-12-06: Save Projects Only After Plan Generation; DigiKey-Friendly Part Names
+
+- **Branch**: `feat/ui-review-fixes` (PR #24)
+- **Decisions** (requested after the live-API pass):
+  - **Deferred save**: `POST /api/projects/discover` no longer creates a DRAFT project for a new idea. It returns an unsaved `draft` (title, idea, vision summary) that the frontend keeps in memory during the questions stage. The new `POST /api/projects/generate-plan` creates the project and its plan together and saves nothing if Gemini fails. `/{id}/generate-steps` remains for regenerating saved projects, and re-running discovery on a saved project still updates it. Plan persistence is shared via `_persist_generated_plan()`.
+  - **Trade-off**: closing the tab during the questions stage loses the answers. This was accepted to avoid sidebar clutter from abandoned ideas.
+  - **DigiKey-friendly naming**: the plan prompt now requires one purchasable part per BOM line, with the manufacturer part number first when a real, common one exists (never invented). No "A or B" alternatives or version tags go in `part_name`; substitutes go in `external_purchase_note`.
+  - **Exact matching**: the DigiKey lookup tries part-number tokens first, accepted only on an exact match, and the parser prefers DigiKey `ExactMatches` over keyword ranking (previously "A000005" resolved to a USB plug).
+- **Verification**:
+  - **136/136 tests passed**. New tests cover: discovery saves nothing, a failed generation saves nothing, regenerate still works, the prompt naming rules, part-number token extraction, and the exact-match preference.
+  - Each commit was checked on its own.
+  - Live Gemini + DigiKey on a fresh scratch DB:
+    - Discovery and an abandoned idea left the sidebar empty; generating saved exactly one project.
+    - Across two live plans, 6 of 7 external parts matched and 5 were the intended part: Arduino Nano A000005, ESP32-DevKitC-32E, DFRobot SEN0193, TCRT5000, plus the L298N chip rather than a breakout module.
+    - A generic "TT DC gear motor" still matched a bracket, which is why results stay labelled "closest match — check before ordering".
+- **Next Steps**: consider letting students mark a DigiKey match as wrong or pick from the top 3 results.
