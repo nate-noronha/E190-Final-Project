@@ -1299,6 +1299,49 @@ select:focus-visible {
   margin-top: 0.85rem;
 }
 
+/* Lists in Wally's replies: spaced items with a hanging number/bullet. */
+.chat-list {
+  margin: 0;
+  padding-left: 1.6rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  font-family: var(--font-sans);
+  font-size: 0.95rem;
+  line-height: 1.6;
+  color: var(--make-text-strong);
+}
+
+.chat-list li {
+  padding-left: 0.35rem;
+}
+
+ul.chat-list {
+  list-style: disc;
+}
+
+ol.chat-list {
+  list-style: decimal;
+}
+
+.chat-list li::marker {
+  color: var(--make-gold);
+  font-weight: 700;
+}
+
+/* "**Title:** explanation" items: title on its own line above the text. */
+.chat-list-lead {
+  display: block;
+  margin-bottom: 0.15rem;
+  color: var(--make-text);
+}
+
+.chat-list + .chat-text,
+.chat-text + .chat-list,
+.chat-list + .chat-list {
+  margin-top: 0.85rem;
+}
+
 /* Markdown tables rendered inside assistant chat replies */
 .chat-table {
   margin: 0.75rem 0;
