@@ -152,7 +152,7 @@
       <!-- STAGE 1: DISCOVERY INTERVIEW (ZERO DIVS) -->
       <section id="discovery-stage" class="discovery-stage" aria-label="Project Vision and Discovery Interview" hidden>
         <header class="discovery-header">
-          <span class="stage-eyebrow">[STAGE 1 &bull; PROJECT VISION]</span>
+          <span class="stage-eyebrow">[A FEW QUICK QUESTIONS]</span>
           <h2 id="discovery-project-title" class="discovery-title">Refine Your Project Vision</h2>
           <p id="discovery-vision-summary" class="discovery-summary"></p>
         </header>
@@ -186,12 +186,10 @@
       <section id="plan-overview-section" class="plan-overview-section" aria-label="High-Level Build Plan Overview" hidden>
         <article class="plan-summary-card">
           <header class="plan-summary-header">
-            <span class="stage-eyebrow">[STAGE 2 &bull; PLAN OVERVIEW]</span>
-            <span id="plan-completion-badge" class="subhead-badge">0 / 0 STEPS DONE</span>
+            <span class="stage-eyebrow">[PLAN OVERVIEW]</span>
           </header>
           <h2 id="plan-overview-title" class="plan-overview-title"></h2>
           <p id="plan-summary-text" class="plan-summary-text"></p>
-          <ul id="plan-subsystem-pills" class="plan-subsystem-pills" aria-label="Subsystem Step Breakdown"></ul>
           <footer class="plan-overview-footer">
             <p id="plan-bom-summary" class="plan-bom-summary"></p>
             <menu class="plan-overview-cta-group">
@@ -323,11 +321,14 @@
 
     <!-- BOTTOM DOCKED CHATGPT-STYLE PROMPT BAR -->
     <footer class="chatbar-dock">
+      <p id="mobile-build-cta-row" class="mobile-build-cta-row" hidden>
+        <button type="button" id="btn-mobile-start-build" class="btn-start-build">Start Step-by-Step Build &rarr;</button>
+      </p>
       <form id="chat-form" class="stark-form chat-input-form chatgpt-prompt-bar" onsubmit="return false;">
         <fieldset class="stark-fieldset chat-fieldset">
           <legend class="sr-only">Ask Fabrication Assistant</legend>
           <label for="chat-input" class="stark-label sr-only">YOUR QUESTION</label>
-          <textarea id="chat-input" name="message" class="stark-textarea chat-textarea" rows="1" placeholder="Ask anything about your build, or describe a new project..." required></textarea>
+          <textarea id="chat-input" name="message" class="stark-textarea chat-textarea" rows="1" placeholder="Describe a project or ask Wally..." required></textarea>
           <button type="button" id="btn-send-chat" class="btn-action-primary chat-submit-btn" aria-label="Dispatch query">
             <span class="sr-only">DISPATCH QUERY</span>
             <span aria-hidden="true">&uarr;</span>

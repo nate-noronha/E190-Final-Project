@@ -1162,21 +1162,30 @@ select:focus-visible {
 }
 
 .btn-toggle-step {
-  min-height: 34px;
-  padding: 0.25rem 0.75rem;
+  min-height: var(--min-touch-target);
+  padding: 0.25rem 0.85rem;
   border-radius: var(--radius-sm);
-  border: none;
-  background-color: var(--make-surface-300);
-  color: var(--make-text);
+  border: 1px solid var(--make-surface-300);
+  background-color: transparent;
+  color: var(--make-soft);
   font-family: var(--font-sans);
-  font-size: 0.74rem;
+  font-size: 0.8rem;
   font-weight: 600;
   cursor: pointer;
 }
 
 .btn-toggle-step:hover {
-  background-color: var(--make-gold);
-  color: #000000;
+  border-color: var(--make-gold);
+  color: var(--make-text);
+}
+
+.btn-toggle-step[data-completed="true"] {
+  border-color: var(--make-success);
+  color: var(--make-success-bright);
+}
+
+.mobile-build-cta-row {
+  display: none;
 }
 
 /* ==========================================================================
@@ -1376,6 +1385,13 @@ select:focus-visible {
 
 .chat-textarea:focus-visible {
   outline: none;
+}
+
+/* Keep long placeholders (e.g. step titles) on one line */
+.chat-textarea::placeholder {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .chat-submit-btn {
@@ -3755,6 +3771,53 @@ button.stage-pill:disabled {
   .discovery-actions > button,
   .plan-overview-cta-group > button,
   .build-step-controls > button {
+    width: 100%;
+  }
+
+  /* Plan step list: primary "Build This Step" spans the row */
+  .step-status-footer .btn-jump-step {
+    width: 100%;
+    order: -1;
+  }
+
+  /* Compact progress strip on small screens: label + bar only */
+  .project-progress-strip {
+    padding: 0.5rem 0.75rem;
+    gap: 0.35rem;
+  }
+
+  .progress-strip-cheer,
+  .progress-subsystem-minis {
+    display: none;
+  }
+
+  /* Build mode: primary action first, Previous last */
+  .build-step-controls > .btn-step-next {
+    order: -1;
+  }
+
+  .build-step-controls > .btn-step-nav {
+    order: 1;
+  }
+
+  /* Step position is already in "STEP N OF M"; the strip shows completion */
+  .build-progress-bar {
+    display: none;
+  }
+
+  /* The sticky CTA below replaces the in-card Start button */
+  .plan-overview-cta-group > .btn-start-build {
+    display: none;
+  }
+
+  /* Sticky Start Build above the chat bar while reviewing the plan */
+  .mobile-build-cta-row {
+    display: block;
+    max-width: 780px;
+    margin: 0 auto 0.5rem auto;
+  }
+
+  .mobile-build-cta-row .btn-start-build {
     width: 100%;
   }
 

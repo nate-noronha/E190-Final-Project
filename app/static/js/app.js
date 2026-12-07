@@ -95,11 +95,11 @@
   const planOverviewSection = document.getElementById("plan-overview-section");
   const planOverviewTitle = document.getElementById("plan-overview-title");
   const planSummaryText = document.getElementById("plan-summary-text");
-  const planCompletionBadge = document.getElementById("plan-completion-badge");
-  const planSubsystemPills = document.getElementById("plan-subsystem-pills");
   const planBomSummary = document.getElementById("plan-bom-summary");
   const btnOpenBomDrawer = document.getElementById("btn-open-bom-drawer");
   const btnStartBuildMode = document.getElementById("btn-start-build-mode");
+  const btnMobileStartBuild = document.getElementById("btn-mobile-start-build");
+  const mobileBuildCtaRow = document.getElementById("mobile-build-cta-row");
   const manufacturingFlowSection = document.getElementById("manufacturing-flow-section");
 
   const buildModeSection = document.getElementById("build-mode-section");
@@ -1143,6 +1143,10 @@
   /* ==========================================================================
      8. STEP & BOM RENDERING (PURE SEMANTIC HTML)
      ========================================================================== */
+  function stepToggleLabel(isDone) {
+    return isDone ? "\u2713 Done" : "Mark done";
+  }
+
   function renderGeneratedSteps(steps) {
     if (!stepsList) return;
     cachedSteps = steps || [];
@@ -1176,8 +1180,8 @@
 
       const footerStatusHtml = `
         <footer class="step-status-footer">
-          <button type="button" class="btn-toggle-step" data-step-id="${escapeHtml(String(stepId))}" data-completed="${isCompleted ? "true" : "false"}">
-            ${isCompleted ? "[✓ COMPLETED]" : "[MARK OPERATION COMPLETE]"}
+          <button type="button" class="btn-toggle-step" data-step-id="${escapeHtml(String(stepId))}" data-completed="${isCompleted ? "true" : "false"}" aria-pressed="${isCompleted ? "true" : "false"}">
+            ${stepToggleLabel(isCompleted)}
           </button>
           <span class="step-assignee-pill">Owner: ${escapeHtml(ownerName)}</span>
           ${assignControlHtml}
@@ -1392,6 +1396,7 @@
 
     toggleElementVisible(welcomeHero, stage === "welcome");
     updateStageTracker(stage, hasSteps);
+    toggleElementVisible(mobileBuildCtaRow, stage === "plan" && hasSteps);
     toggleElementVisible(discoveryStage, stage === "discovery");
     toggleElementVisible(planOverviewSection, stage === "plan");
     toggleElementVisible(manufacturingFlowSection, stage === "plan");
@@ -1400,7 +1405,7 @@
     if (stage === "plan") {
       if (chatStatusBadge) chatStatusBadge.textContent = "[STATUS: READY]";
       if (chatInput) {
-        chatInput.placeholder = "Ask anything about your build plan or compare alternatives...";
+        chatInput.placeholder = "Ask Wally about your plan...";
       }
       if (chatActionStatus) {
         chatActionStatus.textContent = "Plan overview ready • Switch to Step-by-Step Build or ask a question.";
@@ -1410,7 +1415,7 @@
     } else if (stage === "discovery") {
       if (chatStatusBadge) chatStatusBadge.textContent = "[STAGE: DISCOVERY]";
       if (chatInput) {
-        chatInput.placeholder = "Add extra details or constraints, then click Generate Full Plan...";
+        chatInput.placeholder = "Add details or constraints...";
       }
       if (chatActionStatus) {
         chatActionStatus.textContent = "Answer the clarifying questions above, or add notes here.";
@@ -1418,7 +1423,7 @@
     } else {
       if (chatStatusBadge) chatStatusBadge.textContent = "[STATUS: READY]";
       if (chatInput) {
-        chatInput.placeholder = "Ask anything about your build, or describe a new project...";
+        chatInput.placeholder = "Describe a project or ask Wally...";
       }
       if (chatActionStatus) {
         chatActionStatus.textContent = "Chat ready • Describe your build or ask a question.";
@@ -1569,26 +1574,6 @@
     }
 
     const steps = Array.isArray(cachedSteps) ? cachedSteps : [];
-    const doneCount = steps.filter((s) => Boolean(s.is_completed)).length;
-    if (planCompletionBadge) {
-      planCompletionBadge.textContent = `${doneCount} / ${steps.length} STEPS DONE`;
-    }
-
-    if (planSubsystemPills) {
-      const counts = {};
-      steps.forEach((s) => {
-        const key = String(s.subsystem || "assembly").toUpperCase();
-        counts[key] = (counts[key] || 0) + 1;
-      });
-      planSubsystemPills.innerHTML = "";
-      Object.entries(counts).forEach(([name, count]) => {
-        const li = document.createElement("li");
-        li.className = "plan-subsystem-pill";
-        li.textContent = `${name}: ${count}`;
-        planSubsystemPills.appendChild(li);
-      });
-    }
-
     const bomItems = Array.isArray(project.bom_items) ? project.bom_items : [];
     const campusCount = bomItems.filter((b) => b.source_status === "in_stock_on_campus").length;
     const externalCount = bomItems.length - campusCount;
@@ -1599,19 +1584,16 @@
           : "BOM: No physical parts listed yet.";
     }
 
-    if (btnStartBuildMode) {
-      if (steps.length === 0) {
-        btnStartBuildMode.disabled = true;
-        btnStartBuildMode.textContent = "Start Step-by-Step Build →";
-      } else {
-        btnStartBuildMode.disabled = false;
-        const clamped = Math.max(1, Math.min(currentStepOrder || 1, steps.length));
-        btnStartBuildMode.textContent =
-          clamped > 1
-            ? `Resume Step ${clamped} of ${steps.length} →`
-            : "Start Step-by-Step Build →";
-      }
-    }
+    const startLabel = (() => {
+      if (steps.length === 0) return "Start Step-by-Step Build →";
+      const clamped = Math.max(1, Math.min(currentStepOrder || 1, steps.length));
+      return clamped > 1 ? `Resume Step ${clamped} of ${steps.length} →` : "Start Step-by-Step Build →";
+    })();
+    [btnStartBuildMode, btnMobileStartBuild].forEach((btn) => {
+      if (!btn) return;
+      btn.disabled = steps.length === 0;
+      btn.textContent = startLabel;
+    });
 
     renderBlockDiagram(project);
     renderExternalGuides(project.external_guides || []);
@@ -1971,7 +1953,7 @@
       chatStatusBadge.textContent = `[SCOPED TO STEP ${stepNum}]`;
     }
     if (chatInput) {
-      chatInput.placeholder = `Ask Wally about Step ${stepNum}: ${step.title}...`;
+      chatInput.placeholder = `Ask about Step ${stepNum}: ${step.title}`;
     }
     if (chatActionStatus) {
       chatActionStatus.textContent = `Build Mode • Asking questions scopes Gemini to Step ${stepNum} of ${allSteps.length}.`;
@@ -2141,6 +2123,7 @@
   btnModePlan?.addEventListener("click", () => setWorkspaceStage("plan"));
   btnModeBuild?.addEventListener("click", () => setWorkspaceStage("build"));
   btnStartBuildMode?.addEventListener("click", () => setWorkspaceStage("build"));
+  btnMobileStartBuild?.addEventListener("click", () => setWorkspaceStage("build"));
   btnBackToPlan?.addEventListener("click", () => setWorkspaceStage("plan"));
   btnOpenBomDrawer?.addEventListener("click", () => switchTab("tab-copilot"));
 
@@ -2196,7 +2179,8 @@
       const listBtn = stepsList?.querySelector(`.btn-toggle-step[data-step-id="${step.id}"]`);
       if (listBtn) {
         listBtn.dataset.completed = step.is_completed ? "true" : "false";
-        listBtn.textContent = step.is_completed ? "[✓ COMPLETED]" : "[MARK OPERATION COMPLETE]";
+        listBtn.textContent = stepToggleLabel(step.is_completed);
+        listBtn.setAttribute("aria-pressed", step.is_completed ? "true" : "false");
       }
       renderPlanOverview(currentProject);
       renderMotivationProgress();
@@ -3524,7 +3508,8 @@
           if (response.ok) {
             const updated = await response.json();
             toggleBtn.dataset.completed = updated.is_completed ? "true" : "false";
-            toggleBtn.textContent = updated.is_completed ? "[✓ COMPLETED]" : "[MARK OPERATION COMPLETE]";
+            toggleBtn.textContent = stepToggleLabel(updated.is_completed);
+            toggleBtn.setAttribute("aria-pressed", updated.is_completed ? "true" : "false");
             const matching = (cachedSteps || []).find((s) => String(s.id) === String(stepId));
             if (matching) matching.is_completed = Boolean(updated.is_completed);
             renderPlanOverview(currentProject);
@@ -3539,7 +3524,8 @@
       } else {
         const nextDone = !isCurrentlyCompleted;
         toggleBtn.dataset.completed = nextDone ? "true" : "false";
-        toggleBtn.textContent = nextDone ? "[✓ COMPLETED]" : "[MARK OPERATION COMPLETE]";
+        toggleBtn.textContent = stepToggleLabel(nextDone);
+        toggleBtn.setAttribute("aria-pressed", nextDone ? "true" : "false");
         const matching = (cachedSteps || []).find((s) => String(s.id) === String(stepId));
         if (matching) matching.is_completed = nextDone;
         renderPlanOverview(currentProject);
