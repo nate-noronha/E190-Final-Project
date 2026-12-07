@@ -194,7 +194,7 @@ def test_project_chat_includes_active_step_focus():
 # ---------------------------------------------------------------------------
 
 
-def test_discover_endpoint_creates_draft_and_handles_honest_errors(client):
+def test_discover_returns_unsaved_draft_and_handles_honest_errors(client):
     _register_and_login(client, "Student One", "one@hmc.edu")
 
     mock_svc = MagicMock(spec=GeminiService)
@@ -207,11 +207,14 @@ def test_discover_endpoint_creates_draft_and_handles_honest_errors(client):
     )
     assert res.status_code == 200
     body = res.json()
-    assert body["project"]["title"] == "Solar Tracker Gimbal"
-    assert body["project"]["status"] == ProjectStatusEnum.DRAFT.value
-    assert body["project"]["current_step_order"] == 1
-    assert body["project"]["plan_summary"] == body["vision_summary"]
+    assert body["project"] is None
+    assert body["draft"]["title"] == "Solar Tracker Gimbal"
+    assert body["draft"]["description"] == "Dual-axis solar tracker for my dorm balcony"
+    assert body["draft"]["plan_summary"] == body["vision_summary"]
     assert len(body["questions"]) == 3
+
+    # Discovery alone must not save a project (no abandoned drafts).
+    assert client.get("/api/projects?mine=true").json() == []
 
     # Honest 503 when Gemini unconfigured
     mock_svc.generate_discovery_questions.side_effect = GeminiConfigurationError("no key")
@@ -246,7 +249,7 @@ def test_discover_rejects_cross_user_project_update(client):
     mock_svc.generate_discovery_questions.assert_not_called()
 
 
-def test_generate_steps_saves_discovery_notes_plan_summary_and_survives_reset(client):
+def test_generate_plan_saves_discovery_notes_plan_summary_and_survives_reset(client):
     _register_and_login(client, "Builder", "builder@hmc.edu")
 
     mock_svc = MagicMock(spec=GeminiService)
@@ -259,15 +262,23 @@ def test_generate_steps_saves_discovery_notes_plan_summary_and_survives_reset(cl
         json={"idea": "Build a solar tracker"},
     )
     assert discover_res.status_code == 200
-    project_id = discover_res.json()["project"]["id"]
+    draft = discover_res.json()["draft"]
 
     answers = "Budget $50, 3D print + laser cut"
     gen_res = client.post(
-        f"/api/projects/{project_id}/generate-steps",
-        json={"discovery_answers": answers},
+        "/api/projects/generate-plan",
+        json={
+            "title": draft["title"],
+            "idea": draft["description"],
+            "vision_summary": draft["plan_summary"],
+            "discovery_answers": answers,
+        },
     )
-    assert gen_res.status_code == 200
+    assert gen_res.status_code == 201
     proj_data = gen_res.json()
+    project_id = proj_data["id"]
+    assert proj_data["status"] == ProjectStatusEnum.IN_PROGRESS.value
+    assert any(m["role"] == "owner" for m in proj_data["members"])
     assert proj_data["discovery_notes"] == answers
     assert proj_data["plan_summary"] == _sample_plan().summary
     assert proj_data["current_step_order"] == 1
@@ -457,3 +468,37 @@ def test_discovery_prompt_adapts_to_user_and_avoids_redundant_questions():
     assert fields.index("detail_level") < fields.index("questions")
     # Plan prompt explains how to handle "I don't know" answers.
     assert "I don't know" in gemini_mod._SYSTEM_PROMPT
+
+
+def test_generate_plan_failure_saves_nothing(client):
+    """If Gemini fails during plan generation, no project is created."""
+    _register_and_login(client, "Unlucky", "unlucky@hmc.edu")
+
+    mock_svc = MagicMock(spec=GeminiService)
+    mock_svc.generate_project_plan.side_effect = GeminiNetworkError("timeout")
+    app.dependency_overrides[get_gemini_service] = lambda: mock_svc
+
+    res = client.post(
+        "/api/projects/generate-plan",
+        json={"title": "Solar Tracker", "idea": "Build a solar tracker"},
+    )
+    assert res.status_code == 504
+    assert res.json()["error"] == "GEMINI_NETWORK_TIMEOUT"
+    assert client.get("/api/projects?mine=true").json() == []
+
+
+def test_regenerating_a_saved_project_still_uses_generate_steps(client):
+    """Saved projects keep the in-place regenerate endpoint."""
+    _register_and_login(client, "Regen", "regen@hmc.edu")
+
+    mock_svc = MagicMock(spec=GeminiService)
+    mock_svc.generate_project_plan.return_value = _sample_plan()
+    app.dependency_overrides[get_gemini_service] = lambda: mock_svc
+
+    p_res = client.post("/api/projects", json={"title": "Gimbal", "description": "Gimbal test"})
+    project_id = p_res.json()["id"]
+    first = client.post(f"/api/projects/{project_id}/generate-steps")
+    again = client.post(f"/api/projects/{project_id}/generate-steps")
+    assert first.status_code == 200 and again.status_code == 200
+    assert len(again.json()["steps"]) == len(_sample_plan().steps)
+

@@ -6,7 +6,7 @@ import pytest
 from app.main import app
 from app.routers.projects import get_gemini_service
 from app.services.auth import DEMO_USER_EMAIL
-from app.services.gemini import GeminiDiscoveryOutput, GeminiService
+from app.services.gemini import GeminiDiscoveryOutput, GeminiProjectPlanOutput, GeminiService
 
 
 @pytest.fixture
@@ -37,9 +37,20 @@ def test_project_flow_works_without_signing_in(client, auth_off):
     )
     app.dependency_overrides[get_gemini_service] = lambda: mock_svc
 
+    mock_svc.generate_project_plan.return_value = GeminiProjectPlanOutput(
+        summary="Pump + moisture sensor on a timer.", steps=[], bom_items=[]
+    )
+
     res = client.post("/api/projects/discover", json={"idea": "Robot that waters my plant"})
     assert res.status_code == 200
-    project_id = res.json()["project"]["id"]
+    draft = res.json()["draft"]
+
+    created = client.post(
+        "/api/projects/generate-plan",
+        json={"title": draft["title"], "idea": draft["description"]},
+    )
+    assert created.status_code == 201
+    project_id = created.json()["id"]
 
     assert client.get(f"/api/projects/{project_id}").status_code == 200
     mine = client.get("/api/projects?mine=true")

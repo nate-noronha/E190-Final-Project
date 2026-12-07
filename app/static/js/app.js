@@ -2064,28 +2064,40 @@
       const data = await res.json();
       if (chatInput) chatInput.value = "";
 
-      currentProject = data.project;
-      currentProjectId = data.project.id;
+      // New ideas come back as an unsaved draft; the project is only saved
+      // once its plan is generated (POST /api/projects/generate-plan).
+      const draft = data.draft || {};
+      currentProject = data.project || {
+        id: null,
+        title: draft.title || "Hardware Prototype",
+        description: draft.description || idea,
+        plan_summary: draft.plan_summary || data.vision_summary || "",
+        steps: [],
+        bom_items: [],
+        members: [],
+      };
+      currentProjectId = data.project ? data.project.id : null;
       currentStepOrder = 1;
       cachedSteps = [];
       discoveryChatAnswers = [];
       chatHistory = [];
       resetChatBranchesUI();
 
-      if (topbarProjectTitle) topbarProjectTitle.textContent = data.project.title;
-      upsertProjectInSidebar(data.project);
+      if (topbarProjectTitle) topbarProjectTitle.textContent = currentProject.title;
+      if (data.project) upsertProjectInSidebar(data.project);
 
       if (discoveryProjectTitle) {
-        discoveryProjectTitle.textContent = data.project.title || "Refine Your Project Vision";
+        discoveryProjectTitle.textContent = currentProject.title || "Refine Your Project Vision";
       }
       if (discoveryVisionSummary) {
-        discoveryVisionSummary.textContent = data.vision_summary || data.project.plan_summary || idea;
+        discoveryVisionSummary.textContent = data.vision_summary || currentProject.plan_summary || idea;
       }
       renderDiscoveryQuestions(data.questions || []);
       if (discoveryExtraNotes) discoveryExtraNotes.value = "";
       hideDiscoveryError();
 
       setWorkspaceStage("discovery");
+      renderTeamPanel(data.project || null);
 
       if (chatThreadList) {
         appendChatMessage("user", idea);
@@ -2093,8 +2105,8 @@
         appendChatMessage(
           "model",
           qCount > 0
-            ? `I've put together ${qCount} clarifying question${qCount === 1 ? "" : "s"} above for "${data.project.title}". Answer each one (or press "I don't know"), then click "Generate Full Plan".`
-            : `Your description of "${data.project.title}" already covers what I need. Add anything else above or in chat, then click "Generate Full Plan".`
+            ? `I've put together ${qCount} clarifying question${qCount === 1 ? "" : "s"} above for "${currentProject.title}". Answer each one (or press "I don't know"), then click "Generate Full Plan".`
+            : `Your description of "${currentProject.title}" already covers what I need. Add anything else above or in chat, then click "Generate Full Plan".`
         );
       }
       discoveryStage?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -2109,7 +2121,7 @@
   }
 
   async function generateFullPlanFromDiscovery() {
-    if (!currentProjectId) return;
+    if (!currentProject) return;
     hideDiscoveryError();
     if (!validateDiscoveryAnswers()) return;
 
@@ -2124,17 +2136,32 @@
     if (chatStatusBadge) chatStatusBadge.textContent = "[STATUS: GENERATING PLAN...]";
 
     try {
-      const res = await fetch(`/api/projects/${currentProjectId}/generate-steps`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Accept: "application/json",
-        },
-        credentials: "same-origin",
-        body: JSON.stringify({
-          discovery_answers: discoveryAnswers,
-        }),
-      });
+      // Drafts are saved only now, together with their plan; saved projects
+      // (re-run discovery) regenerate in place.
+      let res;
+      if (currentProjectId) {
+        res = await fetch(`/api/projects/${currentProjectId}/generate-steps`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Accept: "application/json" },
+          credentials: "same-origin",
+          body: JSON.stringify({ discovery_answers: discoveryAnswers }),
+        });
+      } else {
+        const studentId = await ensureStudentUser();
+        if (!studentId) return;
+        res = await fetch("/api/projects/generate-plan", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Accept: "application/json" },
+          credentials: "same-origin",
+          body: JSON.stringify({
+            title: currentProject.title,
+            idea: currentProject.description,
+            vision_summary: currentProject.plan_summary || null,
+            discovery_answers: discoveryAnswers,
+            student_id: studentId,
+          }),
+        });
+      }
 
       if (!res.ok) {
         const errPayload = await res.json().catch(() => ({}));
@@ -2802,7 +2829,9 @@
 
     if (!teamMembersList) return;
     if (!hasProject || members.length === 0) {
-      const emptyMsg = currentProject && !hasProject
+      const emptyMsg = workspaceStage === "discovery" && !hasProject
+        ? "Generate your plan first; then you can invite teammates and assign subsystem leads."
+        : currentProject && !hasProject
         ? "Sample plans can't be shared. Describe your own project to invite teammates, or paste a join code below."
         : "Describe your own project to invite teammates and assign subsystem leads, or paste a join code below.";
       teamMembersList.innerHTML = `<li class="team-empty-item">${emptyMsg}</li>`;
