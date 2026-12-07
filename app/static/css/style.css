@@ -3651,6 +3651,14 @@ button.stage-pill:disabled {
     box-shadow: 0 0 40px rgba(0, 0, 0, 0.75);
   }
 
+  /* Pin the shell to the viewport so the center frame scrolls and the chat
+     bar stays docked; without a definite body height, main grew to its
+     content and pushed the dock below the fold. */
+  body.app-shell {
+    height: 100dvh;
+    overflow: hidden;
+  }
+
   .center-workspace {
     height: 100dvh;
     width: 100%;
