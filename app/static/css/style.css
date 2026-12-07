@@ -133,6 +133,12 @@ kbd, code {
   border: 0;
 }
 
+/* The hidden attribute always wins over component display rules
+   (several flex containers were overriding it). */
+[hidden] {
+  display: none !important;
+}
+
 /* Focus styles for keyboard accessibility */
 a:focus-visible,
 button:focus-visible,

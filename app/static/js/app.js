@@ -757,7 +757,9 @@
 
   btnRefreshProjects?.addEventListener("click", async () => {
     if (!currentUser) {
-      openAuthModal("login", "Sign in to sync your private projects.");
+      if (authEnabled) {
+        openAuthModal("login", "Sign in to sync your private projects.");
+      }
       return;
     }
     await syncMyProjects();
@@ -2646,7 +2648,11 @@
 
     if (!teamMembersList) return;
     if (!hasProject || members.length === 0) {
-      teamMembersList.innerHTML = `<li class="team-empty-item">Open or generate a saved project to invite teammates, or paste a join code below.</li>`;
+      const emptyMsg = currentProject && !hasProject
+        ? "Sample plans can't be shared. Describe your own project to invite teammates, or paste a join code below."
+        : "Describe your own project to invite teammates and assign subsystem leads, or paste a join code below.";
+      teamMembersList.innerHTML = `<li class="team-empty-item">${emptyMsg}</li>`;
+      if (teamCountBadge && !hasProject) teamCountBadge.textContent = "SOLO BUILD";
       return;
     }
 
