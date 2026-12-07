@@ -629,6 +629,12 @@ select:focus-visible {
   display: none;
 }
 
+@media (min-width: 960px) {
+  .btn-drawer-toggle[aria-expanded="true"] {
+    display: none;
+  }
+}
+
 .btn-drawer-toggle:hover,
 .btn-drawer-toggle[aria-expanded="true"] {
   background-color: var(--make-gold);
@@ -1186,6 +1192,27 @@ select:focus-visible {
 
 .mobile-build-cta-row {
   display: none;
+}
+
+/* Owner label + assignment select (team projects only) */
+.step-owner-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.step-assignee-label {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  color: var(--make-gold);
+}
+
+.bom-muted {
+  color: var(--make-muted);
+}
+
+.chat-heading {
+  margin-top: 0.35rem;
 }
 
 /* ==========================================================================
@@ -1804,6 +1831,61 @@ select:focus-visible {
   align-items: center;
   gap: 0.4rem;
   flex-wrap: wrap;
+}
+
+/* BOM table in the narrow drawer: one stacked card per part */
+.bom-section .table-container {
+  position: relative; /* keeps the visually-hidden thead inside the drawer */
+}
+
+.bom-section .stark-table thead {
+  top: 0;
+  left: 0;
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}
+
+.bom-section .stark-table,
+.bom-section .stark-table tbody,
+.bom-section .stark-table tr,
+.bom-section .stark-table td {
+  display: block;
+  width: 100%;
+}
+
+.bom-section .stark-table tr {
+  padding: 0.75rem 0.85rem;
+  border-bottom: 1px solid var(--make-surface-300);
+}
+
+.bom-section .stark-table td {
+  padding: 0.2rem 0;
+  border: none;
+  white-space: normal;
+}
+
+.bom-section .stark-table td[data-label="Qty"],
+.bom-section .stark-table td[data-label="Status"] {
+  display: inline-block;
+  width: auto;
+  margin-right: 0.5rem;
+}
+
+.bom-section .stark-table td[data-label="Where to get it"]::before {
+  content: "Where to get it: ";
+  color: var(--make-muted);
+  font-size: 0.75rem;
+}
+
+.bom-match-note {
+  display: block;
+  color: var(--make-soft);
+  font-style: italic;
+  margin-bottom: 0.2rem;
 }
 
 /* Empty-state row shown in data tables before a plan exists */
@@ -3661,6 +3743,25 @@ button.stage-pill:disabled {
   flex: 1;
 }
 
+.team-role-badge,
+.team-you-badge {
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  font-weight: 700;
+  padding: 0.1rem 0.4rem;
+  border-radius: var(--radius-sm);
+}
+
+.team-role-badge {
+  background-color: var(--make-gold);
+  color: #000000;
+}
+
+.team-you-badge {
+  border: 1px solid var(--make-surface-300);
+  color: var(--make-soft);
+}
+
 .btn-remove-member {
   min-height: var(--min-touch-target);
   padding: 0.35rem 0.7rem;
@@ -3740,6 +3841,7 @@ button.stage-pill:disabled {
   body.app-shell {
     height: 100dvh;
     overflow: hidden;
+    overflow: clip; /* also blocks programmatic/focus scrolling of the shell */
   }
 
   .center-workspace {
@@ -3872,9 +3974,17 @@ button.stage-pill:disabled {
     display: none;
   }
 
-  /* The sticky CTA below replaces the in-card Start button */
-  .plan-overview-cta-group > .btn-start-build {
+  /* The sticky CTA below replaces the in-card Start / Generate buttons */
+  .plan-overview-cta-group > .btn-start-build,
+  .discovery-actions > .btn-generate-plan,
+  .build-step-controls > .btn-step-next {
     display: none;
+  }
+
+  /* Toast at the top on small screens so it never covers the sticky CTA */
+  .app-toast {
+    top: 7.75rem;
+    bottom: auto;
   }
 
   /* Sticky Start Build above the chat bar while reviewing the plan */
@@ -4024,6 +4134,7 @@ button.stage-pill:disabled {
     flex-direction: row;
     height: 100vh;
     overflow: hidden;
+    overflow: clip; /* also blocks programmatic/focus scrolling of the shell */
   }
 
   .sidebar-left {

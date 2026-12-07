@@ -236,6 +236,7 @@
             <li><button type="button" class="subsystem-btn" data-subsystem="electrical" aria-pressed="false">Electrical</button></li>
             <li><button type="button" class="subsystem-btn" data-subsystem="firmware" aria-pressed="false">Firmware</button></li>
             <li><button type="button" class="subsystem-btn" data-subsystem="assembly" aria-pressed="false">Assembly</button></li>
+            <li><button type="button" class="subsystem-btn" data-subsystem="aesthetic" aria-pressed="false">Aesthetic</button></li>
           </ul>
         </nav>
 
@@ -338,6 +339,8 @@
     <footer class="chatbar-dock">
       <p id="mobile-build-cta-row" class="mobile-build-cta-row" hidden>
         <button type="button" id="btn-mobile-start-build" class="btn-start-build">Start Step-by-Step Build &rarr;</button>
+        <button type="button" id="btn-mobile-generate-plan" class="btn-start-build" hidden>Generate Full Plan &rarr;</button>
+        <button type="button" id="btn-mobile-complete-next" class="btn-start-build" hidden>Complete &amp; Next Step &rarr;</button>
       </p>
       <form id="chat-form" class="stark-form chat-input-form chatgpt-prompt-bar" onsubmit="return false;">
         <fieldset class="stark-fieldset chat-fieldset">
@@ -469,7 +472,7 @@
       <!-- Bill of Materials (BOM) Checklist -->
       <section class="bom-section" aria-label="Bill of Materials Checklist">
         <header class="section-subhead">
-          <h3 class="subhead-title">BILL OF MATERIALS (BOM) &bull; CAMPUS VS EXTERNAL</h3>
+          <h3 class="subhead-title">PARTS LIST (BOM)</h3>
           <span class="subhead-badge" id="bom-items-count-badge">NO PLAN YET</span>
         </header>
 
@@ -489,16 +492,15 @@
           <table class="stark-table" aria-label="BOM Inventory Audit Table">
             <thead>
               <tr>
-                <th scope="col">ITEM SPECIFICATION</th>
-                <th scope="col">SUBSYSTEM</th>
-                <th scope="col">REQUIRED</th>
-                <th scope="col">SOURCING STATUS</th>
-                <th scope="col">CAMPUS BIN / SKU</th>
+                <th scope="col">PART</th>
+                <th scope="col">QTY</th>
+                <th scope="col">STATUS</th>
+                <th scope="col">WHERE TO GET IT</th>
               </tr>
             </thead>
             <tbody id="bom-table-body">
               <tr class="bom-empty-row">
-                <td colspan="5" class="table-empty-cell">No parts yet. Your bill of materials appears here once Wally generates a plan.</td>
+                <td colspan="4" class="table-empty-cell">No parts yet. Your bill of materials appears here once Wally generates a plan.</td>
               </tr>
             </tbody>
           </table>

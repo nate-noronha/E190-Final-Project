@@ -100,6 +100,16 @@
   const btnStartBuildMode = document.getElementById("btn-start-build-mode");
   const btnMobileStartBuild = document.getElementById("btn-mobile-start-build");
   const mobileBuildCtaRow = document.getElementById("mobile-build-cta-row");
+  const btnMobileGeneratePlan = document.getElementById("btn-mobile-generate-plan");
+  const btnMobileCompleteNext = document.getElementById("btn-mobile-complete-next");
+
+  /* Mirror the build card's primary button into the sticky mobile row. */
+  function syncMobileCompleteNext() {
+    if (!btnMobileCompleteNext || !btnCompleteNextStep) return;
+    btnMobileCompleteNext.textContent = btnCompleteNextStep.textContent;
+    btnMobileCompleteNext.disabled = btnCompleteNextStep.disabled;
+    btnMobileCompleteNext.hidden = workspaceStage !== "build" || btnCompleteNextStep.hidden;
+  }
   const manufacturingFlowSection = document.getElementById("manufacturing-flow-section");
 
   const buildModeSection = document.getElementById("build-mode-section");
@@ -677,7 +687,11 @@
     existing.innerHTML = `
       <button type="button" class="project-select-btn" data-db-project-id="${escapeHtml(String(project.id))}">
         <span class="project-item-title">${escapeHtml(project.title)}</span>
-        <span class="project-item-meta"><kbd>${stepCount} OPS</kbd> &bull; SAVED BUILD</span>
+        <span class="project-item-meta">${
+          stepCount > 0
+            ? `<kbd>${stepCount} STEPS</kbd> &bull; PLAN READY`
+            : `<kbd>DRAFT</kbd> &bull; QUESTIONS PENDING`
+        }</span>
       </button>
     `;
 
@@ -947,7 +961,8 @@
       const list = await res.json();
       if (historyEl) historyEl.innerHTML = "";
       if (Array.isArray(list)) {
-        list.forEach((p) => upsertProjectInSidebar(p));
+        // API returns newest first and upsert prepends, so insert oldest first.
+        [...list].reverse().forEach((p) => upsertProjectInSidebar(p));
       }
     } catch (err) {
       console.warn("Could not sync private projects:", err);
@@ -1191,7 +1206,7 @@
         currentProjectId &&
         Number.isInteger(Number(stepId)) &&
         Array.isArray(currentProject?.members) &&
-        currentProject.members.length > 0;
+        currentProject.members.length > 1;
       const assignControlHtml = hasTeamDropdown
         ? `<select class="step-card-assign-select" data-step-id="${escapeHtml(String(stepId))}" aria-label="Assign step owner">${buildMemberSelectOptionsHtml(step.assigned_to_user_id)}</select>`
         : "";
@@ -1201,8 +1216,9 @@
           <button type="button" class="btn-toggle-step" data-step-id="${escapeHtml(String(stepId))}" data-completed="${isCompleted ? "true" : "false"}" aria-pressed="${isCompleted ? "true" : "false"}">
             ${stepToggleLabel(isCompleted)}
           </button>
-          <span class="step-assignee-pill">Owner: ${escapeHtml(ownerName)}</span>
-          ${assignControlHtml}
+          ${hasTeamDropdown
+            ? `<span class="step-owner-field"><span class="step-assignee-label" aria-hidden="true">Owner</span>${assignControlHtml}</span>`
+            : `<span class="step-assignee-pill">Owner: ${escapeHtml(ownerName)}</span>`}
           <button type="button" class="btn-jump-step" data-step-order="${escapeHtml(String(step.step_order || idx + 1))}">
             Build This Step &rarr;
           </button>
@@ -1237,7 +1253,7 @@
     bomTableBody.innerHTML = "";
 
     if (items.length === 0) {
-      bomTableBody.innerHTML = `<tr class="bom-empty-row"><td colspan="5" class="table-empty-cell">${
+      bomTableBody.innerHTML = `<tr class="bom-empty-row"><td colspan="4" class="table-empty-cell">${
         currentProject
           ? "This plan has no parts listed. Ask Wally to draft a bill of materials."
           : "No parts yet. Your bill of materials appears here once Wally generates a plan."
@@ -1260,6 +1276,7 @@
       if (!isInStock) {
         const dkBits = [];
         if (item.digikey_part_number) {
+          dkBits.push(`<small class="bom-match-note">Closest DigiKey match &mdash; check it&rsquo;s the right part before ordering.</small>`);
           const priceStr =
             item.unit_price_usd != null ? ` • $${Number(item.unit_price_usd).toFixed(2)}` : "";
           const stockStr =
@@ -1298,11 +1315,10 @@
       }
 
       tr.innerHTML = `
-        <td><strong>${escapeHtml(item.part_name)}</strong></td>
-        <td><kbd>[${escapeHtml((item.subsystem || item.facility || "MECHANICAL").toUpperCase())}]</kbd></td>
-        <td><code>${escapeHtml(String(item.quantity_needed || 1))} pcs</code></td>
-        <td>${statusTag}</td>
-        <td>${sourcingHtml}</td>
+        <td data-label="Part"><strong>${escapeHtml(item.part_name)}</strong></td>
+        <td data-label="Qty"><code>${escapeHtml(String(item.quantity_needed || 1))} pcs</code></td>
+        <td data-label="Status">${statusTag}</td>
+        <td data-label="Where to get it">${sourcingHtml}</td>
       `;
 
       bomTableBody.appendChild(tr);
@@ -1419,7 +1435,14 @@
 
     toggleElementVisible(welcomeHero, stage === "welcome");
     updateStageTracker(stage, hasSteps);
-    toggleElementVisible(mobileBuildCtaRow, stage === "plan" && hasSteps);
+    // Small screens: one sticky primary action above the chat bar per stage.
+    toggleElementVisible(
+      mobileBuildCtaRow,
+      (stage === "plan" && hasSteps) || stage === "discovery" || (stage === "build" && hasSteps)
+    );
+    toggleElementVisible(btnMobileStartBuild, stage === "plan");
+    toggleElementVisible(btnMobileGeneratePlan, stage === "discovery");
+    syncMobileCompleteNext();
     toggleElementVisible(discoveryStage, stage === "discovery");
     toggleElementVisible(planOverviewSection, stage === "plan");
     toggleElementVisible(manufacturingFlowSection, stage === "plan");
@@ -1834,7 +1857,8 @@
     const activeStudentId = Number(currentUser?.id || currentActiveStudentId || 0);
 
     if (buildStepScopeNav) {
-      if (allSteps.length > 0 && currentProjectId) {
+      const teamSize = Array.isArray(currentProject?.members) ? currentProject.members.length : 0;
+      if (allSteps.length > 0 && currentProjectId && teamSize > 1) {
         buildStepScopeNav.removeAttribute("hidden");
       } else {
         buildStepScopeNav.setAttribute("hidden", "");
@@ -1864,6 +1888,7 @@
           "No steps assigned to you yet. Switch to All Team Steps or assign steps in the Team panel.";
       }
       renderMotivationProgress();
+      syncMobileCompleteNext();
       return;
     }
 
@@ -1904,11 +1929,13 @@
         : step.assigned_to_name
       : "Unassigned";
     const members = Array.isArray(currentProject?.members) ? currentProject.members : [];
+    // Assignment only matters for teams (2+ members); solo builds hide the row.
+    const canAssign = currentProjectId && Number.isInteger(Number(step.id)) && members.length > 1;
     if (activeStepAssignee) {
-      activeStepAssignee.textContent = `Owner: ${assigneeLabel}`;
+      activeStepAssignee.textContent = canAssign ? "Owner" : `Owner: ${assigneeLabel}`;
     }
     if (activeStepAssignSelect) {
-      if (currentProjectId && Number.isInteger(Number(step.id)) && members.length > 0) {
+      if (canAssign) {
         activeStepAssignSelect.innerHTML = buildMemberSelectOptionsHtml(step.assigned_to_user_id);
         activeStepAssignSelect.dataset.stepId = String(step.id);
         activeStepAssignSelect.removeAttribute("hidden");
@@ -1917,7 +1944,7 @@
       }
     }
     if (activeStepAssignmentRow) {
-      if (currentProjectId && members.length > 0) {
+      if (currentProjectId && members.length > 1) {
         activeStepAssignmentRow.removeAttribute("hidden");
       } else {
         activeStepAssignmentRow.setAttribute("hidden", "");
@@ -1990,6 +2017,7 @@
       chatActionStatus.textContent = `Questions you ask now are about Step ${stepNum} of ${allSteps.length}.`;
     }
     renderMotivationProgress();
+    syncMobileCompleteNext();
   }
 
   async function startDiscoveryForIdea(idea) {
@@ -2155,6 +2183,13 @@
   btnModeBuild?.addEventListener("click", () => setWorkspaceStage("build"));
   btnStartBuildMode?.addEventListener("click", () => setWorkspaceStage("build"));
   btnMobileStartBuild?.addEventListener("click", () => setWorkspaceStage("build"));
+  btnMobileCompleteNext?.addEventListener("click", () => {
+    if (btnCompleteNextStep && !btnCompleteNextStep.disabled) btnCompleteNextStep.click();
+  });
+  btnMobileGeneratePlan?.addEventListener("click", () => {
+    // Same path as the in-form button (validation, loader, honest errors).
+    if (btnGenerateFullPlan && !btnGenerateFullPlan.disabled) btnGenerateFullPlan.click();
+  });
   btnBackToPlan?.addEventListener("click", () => setWorkspaceStage("plan"));
   btnOpenBomDrawer?.addEventListener("click", () => switchTab("tab-copilot"));
 
@@ -2418,8 +2453,8 @@
         chatThreadList.innerHTML = "";
         if (msgs.length === 0) {
           const branchMsg = activeThread.parent_thread_id
-            ? `Forked branch "${activeThread.label}" is ready.${activeThread.subsystem_focus ? ` Focused on ${String(activeThread.subsystem_focus).toUpperCase()}.` : ""} Ask your follow-up question below.`
-            : `Loaded workspace thread for "${currentProject?.title || "your project"}". Ask any question below or fork a branch to explore a specific discipline.`;
+            ? `Branch "${activeThread.label}" is ready.${activeThread.subsystem_focus ? ` Focused on ${String(activeThread.subsystem_focus).toUpperCase()}.` : ""} Ask your follow-up question below.`
+            : `Loaded workspace thread for "${currentProject?.title || "your project"}". Ask a question below, or branch the chat to explore one subsystem separately.`;
           appendChatMessage("model", branchMsg, { skipScroll: true });
         } else {
           let insertedDivider = false;
@@ -2532,7 +2567,7 @@
     btn.className = "btn-fork-message";
     btn.dataset.messageId = String(messageId);
     btn.title = "Fork conversation from this message";
-    btn.textContent = "⌥ Fork from here";
+    btn.textContent = "⌥ Branch from here";
     meta.appendChild(btn);
   }
 
@@ -2731,8 +2766,8 @@
       const uid = Number(m.user_id);
       const selected =
         selectedUserId != null && Number(selectedUserId) === uid ? " selected" : "";
-      const subTag = m.subsystem_focus ? ` (${escapeHtml(formatLabel(m.subsystem_focus))})` : "";
-      const name = m.user_name || m.user_email || `User #${uid}`;
+      const subTag = m.assigned_subsystem ? ` (${escapeHtml(formatLabel(m.assigned_subsystem))})` : "";
+      const name = m.name || m.email || `User #${uid}`;
       options.push(
         `<option value="${escapeHtml(String(uid))}"${selected}>${escapeHtml(name)}${subTag}</option>`
       );
@@ -2762,6 +2797,8 @@
     if (teamInviteEmail) teamInviteEmail.disabled = !hasProject;
     if (teamInviteSubsystem) teamInviteSubsystem.disabled = !hasProject;
     if (btnInviteMember) btnInviteMember.disabled = !hasProject;
+    // The owner/teammates of a saved project can invite by email.
+    if (teamInviteForm) teamInviteForm.hidden = !hasProject;
 
     if (!teamMembersList) return;
     if (!hasProject || members.length === 0) {
@@ -2787,7 +2824,7 @@
         const uid = Number(m.user_id);
         const isOwner = m.role === "owner";
         const isSelf = activeStudentId > 0 && uid === activeStudentId;
-        const focusVal = String(m.subsystem_focus || "").toLowerCase();
+        const focusVal = String(m.assigned_subsystem || "").toLowerCase();
         const optsHtml = subsystemOptions
           .map(
             (opt) =>
@@ -2795,23 +2832,25 @@
           )
           .join("");
         const removeBtn = !isOwner
-          ? `<button type="button" class="btn-remove-member" data-user-id="${escapeHtml(String(uid))}" aria-label="Remove ${escapeHtml(m.user_name || "teammate")}">&times;</button>`
+          ? `<button type="button" class="btn-remove-member" data-user-id="${escapeHtml(String(uid))}" aria-label="Remove ${escapeHtml(m.name || "teammate")} from team">Remove</button>`
           : "";
 
         return `
           <li class="team-member-item" data-user-id="${escapeHtml(String(uid))}">
-            <span class="team-member-info">
-              <strong>${escapeHtml(m.user_name || m.user_email || "Teammate")}</strong>
-              ${isOwner ? '<kbd class="team-role-badge">OWNER</kbd>' : ""}
-              ${isSelf ? '<kbd class="team-you-badge">YOU</kbd>' : ""}
-              <small>${escapeHtml(m.user_email || "")}</small>
-            </span>
-            <span class="team-member-actions">
-              <select class="team-member-subsystem-select" data-user-id="${escapeHtml(String(uid))}" aria-label="Subsystem lead for ${escapeHtml(m.user_name || "teammate")}">
-                ${optsHtml}
-              </select>
-              ${removeBtn}
-            </span>
+            <article class="team-member-card">
+              <span class="team-member-meta">
+                <strong>${escapeHtml(m.name || m.email || "Teammate")}</strong>
+                ${isOwner ? '<kbd class="team-role-badge">OWNER</kbd>' : ""}
+                ${isSelf ? '<kbd class="team-you-badge">YOU</kbd>' : ""}
+                <small>${escapeHtml(m.email || "")}</small>
+              </span>
+              <span class="team-member-controls">
+                <select class="team-member-subsystem-select team-subsystem-select" data-user-id="${escapeHtml(String(uid))}" aria-label="Role for ${escapeHtml(m.name || "teammate")}">
+                  ${optsHtml}
+                </select>
+                ${removeBtn}
+              </span>
+            </article>
           </li>
         `;
       })
@@ -2914,7 +2953,7 @@
           Accept: "application/json",
         },
         credentials: "same-origin",
-        body: JSON.stringify({ email, subsystem_focus: subsystem }),
+        body: JSON.stringify({ email, assigned_subsystem: subsystem || null }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
@@ -2955,7 +2994,7 @@
           Accept: "application/json",
         },
         credentials: "same-origin",
-        body: JSON.stringify({ invite_code: inviteCode, subsystem_focus: subsystem }),
+        body: JSON.stringify({ invite_code: inviteCode, assigned_subsystem: subsystem || null }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
@@ -2994,7 +3033,7 @@
           Accept: "application/json",
         },
         credentials: "same-origin",
-        body: JSON.stringify({ subsystem_focus: subsystem, auto_assign_steps: true }),
+        body: JSON.stringify({ assigned_subsystem: subsystem, auto_assign_steps: true }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
@@ -3021,6 +3060,9 @@
     const removeBtn = e.target.closest(".btn-remove-member");
     if (!removeBtn || !currentProjectId) return;
     const memberUserId = removeBtn.dataset.userId;
+    const memberName =
+      removeBtn.closest(".team-member-item")?.querySelector(".team-member-meta strong")?.textContent || "this teammate";
+    if (!window.confirm(`Remove ${memberName} from the team? Their assigned steps will become unassigned.`)) return;
 
     try {
       const res = await fetch(`/api/projects/${currentProjectId}/members/${memberUserId}`, {
@@ -3376,6 +3418,13 @@
         lines[i].trim().startsWith("|") &&
         i + 1 < lines.length &&
         TABLE_SEPARATOR_RE.test(lines[i + 1].trim());
+
+      const headingMatch = !isTableStart && /^\s{0,3}#{1,6}\s+(.+?)\s*#*\s*$/.exec(lines[i]);
+      if (headingMatch) {
+        flushText();
+        parts.push(`<p class="chat-text chat-heading"><strong>${formatInline(escapeHtml(headingMatch[1]))}</strong></p>`);
+        continue;
+      }
 
       if (!isTableStart) {
         textBuffer.push(lines[i]);
@@ -3769,7 +3818,8 @@
   btnUploadCsv?.addEventListener("click", async () => {
     const csvContent = (csvTextInput?.value || "").trim();
     if (!csvContent) {
-      alert("Please paste CSV records into the textarea first.");
+      if (csvUploadStatus) csvUploadStatus.textContent = "Paste CSV rows (with the header line) into the box first.";
+      csvTextInput?.focus();
       return;
     }
 
@@ -3786,22 +3836,23 @@
 
       if (res.ok) {
         const summary = await res.json();
-        const msg = `Synced ${summary.imported_count} inventory records. (Errors: ${summary.errors.length})`;
+        const errs = Array.isArray(summary.errors) ? summary.errors : [];
+        const msg =
+          errs.length > 0
+            ? `Imported ${summary.imported_count} records; ${errs.length} row(s) skipped: ${errs.slice(0, 3).join(" • ")}${errs.length > 3 ? " …" : ""}`
+            : `Imported ${summary.imported_count} inventory records.`;
         if (csvUploadStatus) csvUploadStatus.textContent = msg;
-        if (summary.errors && summary.errors.length > 0) {
-          alert(`CSV imported with notices:\n${summary.errors.join("\n")}`);
-        } else {
-          alert(msg);
-        }
         loadInventoryItems();
       } else {
         const err = await res.json().catch(() => ({}));
-        if (csvUploadStatus) csvUploadStatus.textContent = "CSV upload failed.";
-        alert(err.detail || "CSV upload failed.");
+        if (csvUploadStatus) {
+          csvUploadStatus.textContent = `CSV upload failed: ${err.detail || res.statusText}. Check the header row and try again.`;
+        }
       }
     } catch (err) {
-      if (csvUploadStatus) csvUploadStatus.textContent = "Network error during CSV upload.";
-      alert("Error uploading CSV: " + err.message);
+      if (csvUploadStatus) {
+        csvUploadStatus.textContent = "Couldn't reach the server to upload the CSV. Check your connection and try again.";
+      }
     }
   });
 
@@ -3815,7 +3866,7 @@
   const cadActionStatus = document.getElementById("cad-action-status");
 
   btnCheckCadStatus?.addEventListener("click", async () => {
-    if (cadActionStatus) cadActionStatus.textContent = "Checking CAD bridge status...";
+    if (cadActionStatus) cadActionStatus.textContent = "Checking the viewer connection...";
     try {
       const res = await fetch("/api/integrations/cad/status");
       if (res.ok) {
@@ -3824,10 +3875,10 @@
           cadTelemetryStatus.textContent = `[BRIDGE_STATUS: ${status.status.toUpperCase()} • VERSION: ${status.bridge_version.toUpperCase()} • FORMATS: ${status.supported_formats.join(",").toUpperCase()}]`;
         }
         if (cadPromptText) {
-          cadPromptText.textContent = `Connected to CAD Webhook: ${status.webhook_url}. Standby for model stream.`;
+          cadPromptText.textContent = "No 3D model loaded yet — the classmate CAD tool isn't connected.";
         }
         if (cadActionStatus) {
-          cadActionStatus.textContent = "CAD tool bridge active and connected.";
+          cadActionStatus.textContent = `Placeholder bridge is up (${status.status}). No CAD tool is connected yet.`;
         }
       }
     } catch (err) {
@@ -3836,7 +3887,7 @@
   });
 
   btnExportCadStub?.addEventListener("click", async () => {
-    if (cadActionStatus) cadActionStatus.textContent = "Dispatching export job to CAD bridge...";
+    if (cadActionStatus) cadActionStatus.textContent = "Sending a test export...";
     try {
       const res = await fetch("/api/integrations/cad/export-stl-stub", {
         method: "POST",
@@ -3850,10 +3901,10 @@
       if (res.ok) {
         const data = await res.json();
         if (cadPromptText) {
-          cadPromptText.textContent = `${data.note} (Mock download ready: ${data.download_stub_url})`;
+          cadPromptText.textContent = "No 3D model loaded yet — the classmate CAD tool isn't connected.";
         }
         if (cadActionStatus) {
-          cadActionStatus.textContent = `CAD export job ${data.job_id} scheduled.`;
+          cadActionStatus.textContent = `Test export ${data.job_id} accepted by the placeholder bridge. No real file is produced until the CAD tool is connected.`;
         }
       }
     } catch (err) {
