@@ -286,7 +286,7 @@
         },
       ],
       assistantWelcome:
-        "Loaded Dual-Axis Solar Tracker Gimbal Assembly. Ask any question below or open Subsystems & Shop Tools in the top-right.",
+        "Loaded Dual-Axis Solar Tracker Gimbal Assembly. Ask any question below or open Parts, Team & Shop in the top-right.",
       block_diagram_mermaid:
         'flowchart LR\n  LDR["Optical Sensors"] --> MCU["Controller & AS5600"]\n  MCU --> DRV["Dual TMC2209 Drivers"]\n  DRV --> MOT["NEMA 17 Gimbal"]\n  MECH["6061-T6 Yoke & Bearings"] --> MOT',
       external_guides: [
@@ -1100,11 +1100,8 @@
     subsystemBtns.forEach((btn) => {
       const match = (btn.dataset.subsystem || "").toLowerCase() === currentSubsystemFilter;
       btn.classList.toggle("active", match);
+      btn.setAttribute("aria-pressed", match ? "true" : "false");
     });
-
-    if (activeSubsystemBadge) {
-      activeSubsystemBadge.textContent = `[ACTIVE SUBSYSTEM: ${currentSubsystemFilter.toUpperCase()}]`;
-    }
 
     if (!stepsList) return;
 
@@ -1126,10 +1123,17 @@
       existingEmpty.remove();
     }
 
+    if (activeSubsystemBadge) {
+      activeSubsystemBadge.textContent =
+        currentSubsystemFilter === "all"
+          ? `ALL ${cards.length} STEPS`
+          : `${visibleCount} OF ${cards.length} STEPS`;
+    }
+
     if (visibleCount === 0 && cards.length > 0) {
       const emptyLi = document.createElement("li");
       emptyLi.className = "step-card step-empty-subsystem";
-      emptyLi.innerHTML = `<article class="step-article"><p class="step-instruction">No manufacturing operations found for [${escapeHtml(currentSubsystemFilter.toUpperCase())}] subsystem.</p></article>`;
+      emptyLi.innerHTML = `<article class="step-article"><p class="step-instruction">No ${escapeHtml(formatLabel(currentSubsystemFilter).toLowerCase())} steps in this plan. Choose another filter or All.</p></article>`;
       stepsList.appendChild(emptyLi);
     }
   }

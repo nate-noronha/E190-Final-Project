@@ -1592,78 +1592,69 @@ select:focus-visible {
 }
 
 /* Subsystems Switcher Bar inside Right Drawer */
-.subsystems-bar {
-  border: none;
-  border-radius: var(--radius-lg);
-  padding: 0.95rem;
-  background-color: var(--make-surface-1);
-  box-shadow: var(--shadow-card);
-}
-
-.subsystems-bar-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  margin-bottom: 0.65rem;
-  flex-wrap: wrap;
-  gap: 0.25rem;
-}
-
-.subsystems-title {
-  font-family: var(--font-sans);
-  font-size: 0.92rem;
-  font-weight: 700;
-  color: var(--make-text);
-}
-
-.subsystems-caption {
-  font-family: var(--font-sans);
-  font-size: 0.68rem;
-  color: var(--make-muted);
+/* Subsystem filter chips above the plan's step list */
+.step-filter-nav {
+  margin-bottom: 0.75rem;
 }
 
 .subsystem-list {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 0.5rem;
-  list-style: none;
-}
-
-/* Gold policy-style buttons (Areas page) */
-.subsystem-btn {
-  width: 100%;
-  min-height: var(--min-touch-target);
-  padding: 0.4rem 0.6rem;
-  border: none;
-  border-radius: var(--radius-sm);
-  background-color: var(--make-surface-200);
-  color: var(--make-text);
-  font-family: var(--font-sans);
-  font-size: 0.76rem;
-  font-weight: 600;
-  text-align: center;
-  justify-content: center;
-  cursor: pointer;
   display: flex;
-  align-items: center;
-  gap: 0.35rem;
-  transition: all 0.15s ease;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
 }
 
-.subsystem-btn kbd {
-  font-family: var(--font-mono);
-  font-size: 0.66rem;
-  opacity: 0.65;
+.subsystem-btn {
+  min-height: var(--min-touch-target);
+  padding: 0.35rem 0.95rem;
+  border: 1px solid var(--make-surface-300);
+  border-radius: var(--radius-pill);
+  background-color: var(--make-surface-100);
+  color: var(--make-soft);
+  font-family: var(--font-sans);
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 
 .subsystem-btn:hover {
-  background-color: var(--make-surface-300);
+  border-color: var(--make-gold);
+  color: var(--make-text);
 }
 
 .subsystem-btn.active {
   background-color: var(--make-gold);
+  border-color: var(--make-gold);
   color: #000000;
-  box-shadow: var(--shadow-glow);
+}
+
+/* Steward-only tools, collapsed by default */
+.steward-tools {
+  border: 1px dashed var(--make-surface-300);
+  border-radius: var(--radius-md);
+  padding: 0 0.85rem;
+}
+
+.steward-tools[open] {
+  padding-bottom: 0.85rem;
+}
+
+.steward-tools-summary {
+  min-height: var(--min-touch-target);
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  font-family: var(--font-sans);
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--make-soft);
+}
+
+.steward-tools-summary:hover {
+  color: var(--make-text);
 }
 
 /* ==========================================================================

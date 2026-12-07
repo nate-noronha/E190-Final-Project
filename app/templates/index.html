@@ -104,8 +104,8 @@
       </nav>
 
       <section class="topbar-right">
-        <button type="button" id="btn-toggle-right-drawer" class="btn-drawer-toggle" aria-expanded="false" aria-controls="right-tools-drawer" aria-label="Subsystems &amp; Shop Tools">
-          <span class="drawer-toggle-label" aria-hidden="true">Subsystems &amp; Shop Tools</span>
+        <button type="button" id="btn-toggle-right-drawer" class="btn-drawer-toggle" aria-expanded="false" aria-controls="right-tools-drawer" aria-label="Parts, Team &amp; Shop">
+          <span class="drawer-toggle-label" aria-hidden="true">Parts, Team &amp; Shop</span>
           <span class="drawer-toggle-label-short" aria-hidden="true">Tools</span>
         </button>
       </section>
@@ -228,8 +228,18 @@
       <section id="manufacturing-flow-section" class="manufacturing-flow" aria-label="Manufacturing Step Reader" hidden>
         <header class="section-subhead">
           <h3 class="subhead-title">SEQUENTIAL MANUFACTURING OPERATIONS</h3>
-          <span class="subhead-badge" id="active-subsystem-badge">[ACTIVE SUBSYSTEM: ALL]</span>
+          <span class="subhead-badge" id="active-subsystem-badge">ALL STEPS</span>
         </header>
+
+        <nav class="step-filter-nav" aria-label="Filter steps by subsystem">
+          <ul class="subsystem-list">
+            <li><button type="button" class="subsystem-btn active" data-subsystem="all" aria-pressed="true">All</button></li>
+            <li><button type="button" class="subsystem-btn" data-subsystem="mechanical" aria-pressed="false">Mechanical</button></li>
+            <li><button type="button" class="subsystem-btn" data-subsystem="electrical" aria-pressed="false">Electrical</button></li>
+            <li><button type="button" class="subsystem-btn" data-subsystem="firmware" aria-pressed="false">Firmware</button></li>
+            <li><button type="button" class="subsystem-btn" data-subsystem="assembly" aria-pressed="false">Assembly</button></li>
+          </ul>
+        </nav>
 
         <ol class="steps-ordered-list" id="steps-ordered-list">
         </ol>
@@ -362,13 +372,13 @@
   <!-- RIGHT EXPANDABLE PANEL: SUBSYSTEMS, BOM, STOCKROOM & CAD   -->
   <!-- (COLLAPSED BY DEFAULT — OPENS ON USER TOGGLE)                       -->
   <!-- =================================================================== -->
-  <aside id="right-tools-drawer" class="sidebar-right is-collapsed" aria-label="Subsystems and Shop Tools">
+  <aside id="right-tools-drawer" class="sidebar-right is-collapsed" aria-label="Parts, Team and Shop">
     <header class="drawer-header">
       <hgroup class="drawer-title-group">
-        <span class="drawer-eyebrow">ENGINEERING MODULES</span>
-        <h2 class="drawer-heading">Subsystems &amp; Shop Tools</h2>
+        <span class="drawer-eyebrow">PROJECT &amp; CAMPUS RESOURCES</span>
+        <h2 class="drawer-heading">Parts, Team &amp; Shop</h2>
       </hgroup>
-      <button type="button" id="btn-close-right-drawer" class="btn-drawer-close" aria-label="Close Subsystems and Shop Tools Drawer">&times;</button>
+      <button type="button" id="btn-close-right-drawer" class="btn-drawer-close" aria-label="Close Parts, Team and Shop Drawer">&times;</button>
     </header>
 
     <!-- PRIMARY ARCHITECTURAL NAVIGATION TABS -->
@@ -397,47 +407,10 @@
     <!-- ================================================================= -->
     <section id="tab-copilot" role="tabpanel" class="view-panel active" aria-labelledby="btn-tab-copilot">
       <header class="panel-header">
-        <span class="panel-order-tag">[MODULE: SUBSYSTEMS &amp; BOM AUDIT]</span>
-        <h2 class="panel-title">PROJECT CO-PILOT &bull; SUBSYSTEMS &amp; BOM</h2>
-        <p class="panel-desc">Filter center-screen manufacturing operations by engineering domain and audit required parts against campus stockrooms.</p>
+        <span class="panel-order-tag">[THIS PROJECT]</span>
+        <h2 class="panel-title">PROJECT CO-PILOT &bull; TEAM, PARTS &amp; GUIDES</h2>
+        <p class="panel-desc">Who&rsquo;s building what, which parts you can grab on campus versus order, and reference guides for this project.</p>
       </header>
-
-      <!-- Subsystem Selector Bar -->
-      <section class="subsystems-bar" aria-label="Subsystem Filters">
-        <header class="subsystems-bar-header">
-          <h3 class="subsystems-title">ENGINEERING SUBSYSTEMS</h3>
-          <span class="subsystems-caption">FILTER WORKFLOW BY DOMAIN</span>
-        </header>
-        <nav class="subsystem-nav" aria-label="Subsystem Navigation">
-          <ul class="subsystem-list">
-            <li>
-              <button type="button" class="subsystem-btn active" data-subsystem="all">
-                <kbd>[00]</kbd> ALL
-              </button>
-            </li>
-            <li>
-              <button type="button" class="subsystem-btn" data-subsystem="mechanical">
-                <kbd>[01]</kbd> MECHANICAL
-              </button>
-            </li>
-            <li>
-              <button type="button" class="subsystem-btn" data-subsystem="electrical">
-                <kbd>[02]</kbd> ELECTRICAL
-              </button>
-            </li>
-            <li>
-              <button type="button" class="subsystem-btn" data-subsystem="firmware">
-                <kbd>[03]</kbd> FIRMWARE
-              </button>
-            </li>
-            <li>
-              <button type="button" class="subsystem-btn" data-subsystem="assembly">
-                <kbd>[04]</kbd> ASSEMBLY
-              </button>
-            </li>
-          </ul>
-        </nav>
-      </section>
 
       <!-- Group Project Team Panel (Phase 6 — Zero Divs) -->
       <section id="drawer-team-section" class="drawer-team-section" aria-label="Group Project Team and Roles">
@@ -704,7 +677,9 @@
         </li>
       </ul>
 
-      <!-- Bulk CSV Upload Module -->
+      <!-- Bulk CSV Upload Module (steward task, collapsed for students) -->
+      <details class="steward-tools">
+        <summary class="steward-tools-summary">Steward tools &bull; Bulk inventory upload</summary>
       <aside class="stark-placeholder-card" aria-label="Bulk Inventory Upload Module">
         <header class="placeholder-header">
           <span class="placeholder-tag">[MODULE &bull; BATCH INVENTORY SYNC]</span>
@@ -721,6 +696,7 @@
           <p id="csv-upload-status" class="action-status-pill" role="status" aria-live="polite">Ready for batch sync.</p>
         </form>
       </aside>
+      </details>
     </section>
 
     <!-- ================================================================= -->
