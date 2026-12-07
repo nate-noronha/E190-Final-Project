@@ -182,8 +182,17 @@ class DiscoveryQuestionRead(BaseModel):
     placeholder: Optional[str] = None
 
 
+class ProjectDraftRead(BaseModel):
+    """Unsaved project draft from discovery; saved only once a plan exists."""
+    title: str
+    description: str
+    plan_summary: Optional[str] = None
+
+
 class ProjectDiscoverResponse(BaseModel):
-    project: ProjectRead
+    # Only set when discovery re-ran on an existing saved project (project_id).
+    project: Optional[ProjectRead] = None
+    draft: ProjectDraftRead
     vision_summary: str
     detail_level: Optional[str] = None
     experience_level: Optional[str] = None
@@ -192,6 +201,23 @@ class ProjectDiscoverResponse(BaseModel):
 
 class GenerateStepsRequest(BaseModel):
     discovery_answers: Optional[str] = None
+
+
+class ProjectPlanCreateRequest(BaseModel):
+    """Create a project and its plan in one step (nothing is saved on failure)."""
+    title: str
+    idea: str
+    vision_summary: Optional[str] = None
+    discovery_answers: Optional[str] = None
+    student_id: Optional[int] = None
+
+    @field_validator("title", "idea")
+    @classmethod
+    def _non_blank(cls, value: str) -> str:
+        stripped = value.strip()
+        if not stripped:
+            raise ValueError("must not be blank")
+        return stripped
 
 
 class ProjectProgressUpdate(BaseModel):

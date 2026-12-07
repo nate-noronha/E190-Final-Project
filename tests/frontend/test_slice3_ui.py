@@ -356,8 +356,10 @@ def test_chat_section_semantic_structure():
     assert "chat-input" in collector.element_ids
     assert "btn-send-chat" in collector.element_ids
     assert "chat-thread" in content
-    assert "chat-message" in content
-    assert "chat-bubble" in content
+    # Message bubbles are rendered by app.js; the thread starts empty.
+    js = JS_PATH.read_text(encoding="utf-8")
+    assert "chat-message" in js
+    assert "chat-bubble" in js
 
 
 def test_subsystem_tabs_semantic_structure():

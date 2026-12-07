@@ -133,6 +133,12 @@ kbd, code {
   border: 0;
 }
 
+/* The hidden attribute always wins over component display rules
+   (several flex containers were overriding it). */
+[hidden] {
+  display: none !important;
+}
+
 /* Focus styles for keyboard accessibility */
 a:focus-visible,
 button:focus-visible,
@@ -313,6 +319,8 @@ select:focus-visible {
 }
 
 .btn-sync-projects {
+  min-height: var(--min-touch-target);
+  min-width: var(--min-touch-target);
   font-family: var(--font-sans);
   font-size: 0.72rem;
   font-weight: 800;
@@ -496,6 +504,10 @@ select:focus-visible {
 }
 
 .footer-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--min-touch-target);
+  padding: 0 0.35rem;
   font-family: var(--font-sans);
   font-size: 0.72rem;
   font-weight: 700;
@@ -613,6 +625,16 @@ select:focus-visible {
   transition: all 0.15s ease;
 }
 
+.drawer-toggle-label-short {
+  display: none;
+}
+
+@media (min-width: 960px) {
+  .btn-drawer-toggle[aria-expanded="true"] {
+    display: none;
+  }
+}
+
 .btn-drawer-toggle:hover,
 .btn-drawer-toggle[aria-expanded="true"] {
   background-color: var(--make-gold);
@@ -713,6 +735,78 @@ select:focus-visible {
   gap: 0.75rem;
   width: 100%;
   margin-top: 0.85rem;
+}
+
+/* Welcome starters: idea pills + quiet sample-plan cards */
+.hero-starters {
+  width: 100%;
+  max-width: 640px;
+  margin-top: 1rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.hero-starters-label {
+  font-family: var(--font-sans);
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--make-soft);
+  margin-top: 0.4rem;
+}
+
+.idea-chips-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+}
+
+.idea-chip {
+  min-height: var(--min-touch-target);
+  padding: 0.5rem 1rem;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--make-surface-300);
+  background-color: var(--make-surface-100);
+  color: var(--make-text);
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.idea-chip:hover {
+  border-color: var(--make-gold);
+  background-color: var(--make-surface-200);
+}
+
+.starter-chip.is-quiet {
+  background-color: var(--make-surface-100);
+  border: 1px solid var(--make-surface-300);
+  box-shadow: none;
+}
+
+.starter-chip.is-quiet:hover {
+  border-color: var(--make-gold);
+  background-color: var(--make-surface-200);
+}
+
+.starter-chip.is-quiet strong {
+  color: var(--make-text);
+}
+
+.starter-chip.is-quiet span {
+  color: var(--make-soft);
+}
+
+.copilot-chat-section[hidden] {
+  display: none !important;
 }
 
 /* Gold glowing buttons (HeroUI color=primary variant=shadow radius=sm) */
@@ -1074,21 +1168,51 @@ select:focus-visible {
 }
 
 .btn-toggle-step {
-  min-height: 34px;
-  padding: 0.25rem 0.75rem;
+  min-height: var(--min-touch-target);
+  padding: 0.25rem 0.85rem;
   border-radius: var(--radius-sm);
-  border: none;
-  background-color: var(--make-surface-300);
-  color: var(--make-text);
+  border: 1px solid var(--make-surface-300);
+  background-color: transparent;
+  color: var(--make-soft);
   font-family: var(--font-sans);
-  font-size: 0.74rem;
+  font-size: 0.8rem;
   font-weight: 600;
   cursor: pointer;
 }
 
 .btn-toggle-step:hover {
-  background-color: var(--make-gold);
-  color: #000000;
+  border-color: var(--make-gold);
+  color: var(--make-text);
+}
+
+.btn-toggle-step[data-completed="true"] {
+  border-color: var(--make-success);
+  color: var(--make-success-bright);
+}
+
+.mobile-build-cta-row {
+  display: none;
+}
+
+/* Owner label + assignment select (team projects only) */
+.step-owner-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.step-assignee-label {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  color: var(--make-gold);
+}
+
+.bom-muted {
+  color: var(--make-muted);
+}
+
+.chat-heading {
+  margin-top: 0.35rem;
 }
 
 /* ==========================================================================
@@ -1290,6 +1414,13 @@ select:focus-visible {
   outline: none;
 }
 
+/* Keep long placeholders (e.g. step titles) on one line */
+.chat-textarea::placeholder {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .chat-submit-btn {
   width: 40px;
   height: 40px;
@@ -1488,78 +1619,69 @@ select:focus-visible {
 }
 
 /* Subsystems Switcher Bar inside Right Drawer */
-.subsystems-bar {
-  border: none;
-  border-radius: var(--radius-lg);
-  padding: 0.95rem;
-  background-color: var(--make-surface-1);
-  box-shadow: var(--shadow-card);
-}
-
-.subsystems-bar-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  margin-bottom: 0.65rem;
-  flex-wrap: wrap;
-  gap: 0.25rem;
-}
-
-.subsystems-title {
-  font-family: var(--font-sans);
-  font-size: 0.92rem;
-  font-weight: 700;
-  color: var(--make-text);
-}
-
-.subsystems-caption {
-  font-family: var(--font-sans);
-  font-size: 0.68rem;
-  color: var(--make-muted);
+/* Subsystem filter chips above the plan's step list */
+.step-filter-nav {
+  margin-bottom: 0.75rem;
 }
 
 .subsystem-list {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 0.5rem;
-  list-style: none;
-}
-
-/* Gold policy-style buttons (Areas page) */
-.subsystem-btn {
-  width: 100%;
-  min-height: var(--min-touch-target);
-  padding: 0.4rem 0.6rem;
-  border: none;
-  border-radius: var(--radius-sm);
-  background-color: var(--make-surface-200);
-  color: var(--make-text);
-  font-family: var(--font-sans);
-  font-size: 0.76rem;
-  font-weight: 600;
-  text-align: center;
-  justify-content: center;
-  cursor: pointer;
   display: flex;
-  align-items: center;
-  gap: 0.35rem;
-  transition: all 0.15s ease;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
 }
 
-.subsystem-btn kbd {
-  font-family: var(--font-mono);
-  font-size: 0.66rem;
-  opacity: 0.65;
+.subsystem-btn {
+  min-height: var(--min-touch-target);
+  padding: 0.35rem 0.95rem;
+  border: 1px solid var(--make-surface-300);
+  border-radius: var(--radius-pill);
+  background-color: var(--make-surface-100);
+  color: var(--make-soft);
+  font-family: var(--font-sans);
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 
 .subsystem-btn:hover {
-  background-color: var(--make-surface-300);
+  border-color: var(--make-gold);
+  color: var(--make-text);
 }
 
 .subsystem-btn.active {
   background-color: var(--make-gold);
+  border-color: var(--make-gold);
   color: #000000;
-  box-shadow: var(--shadow-glow);
+}
+
+/* Steward-only tools, collapsed by default */
+.steward-tools {
+  border: 1px dashed var(--make-surface-300);
+  border-radius: var(--radius-md);
+  padding: 0 0.85rem;
+}
+
+.steward-tools[open] {
+  padding-bottom: 0.85rem;
+}
+
+.steward-tools-summary {
+  min-height: var(--min-touch-target);
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  font-family: var(--font-sans);
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--make-soft);
+}
+
+.steward-tools-summary:hover {
+  color: var(--make-text);
 }
 
 /* ==========================================================================
@@ -1685,6 +1807,94 @@ select:focus-visible {
   background-color: var(--make-danger);
   color: #FFFFFF;
   border: none;
+}
+
+.source-tag.pending {
+  background-color: transparent;
+  color: var(--make-soft);
+  border: 1px dashed var(--make-surface-300);
+}
+
+.bom-legend {
+  list-style: none;
+  margin: 0 0 0.75rem;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  font-size: 0.8rem;
+  color: var(--make-soft);
+}
+
+.bom-legend li {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+
+/* BOM table in the narrow drawer: one stacked card per part */
+.bom-section .table-container {
+  position: relative; /* keeps the visually-hidden thead inside the drawer */
+}
+
+.bom-section .stark-table thead {
+  top: 0;
+  left: 0;
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}
+
+.bom-section .stark-table,
+.bom-section .stark-table tbody,
+.bom-section .stark-table tr,
+.bom-section .stark-table td {
+  display: block;
+  width: 100%;
+}
+
+.bom-section .stark-table tr {
+  padding: 0.75rem 0.85rem;
+  border-bottom: 1px solid var(--make-surface-300);
+}
+
+.bom-section .stark-table td {
+  padding: 0.2rem 0;
+  border: none;
+  white-space: normal;
+}
+
+.bom-section .stark-table td[data-label="Qty"],
+.bom-section .stark-table td[data-label="Status"] {
+  display: inline-block;
+  width: auto;
+  margin-right: 0.5rem;
+}
+
+.bom-section .stark-table td[data-label="Where to get it"]::before {
+  content: "Where to get it: ";
+  color: var(--make-muted);
+  font-size: 0.75rem;
+}
+
+.bom-match-note {
+  display: block;
+  color: var(--make-soft);
+  font-style: italic;
+  margin-bottom: 0.2rem;
+}
+
+/* Empty-state row shown in data tables before a plan exists */
+.table-empty-cell {
+  padding: 1.25rem 1rem;
+  color: var(--make-soft);
+  font-style: italic;
+  text-align: center;
+  white-space: normal;
 }
 
 /* ==========================================================================
@@ -1979,10 +2189,19 @@ select:focus-visible {
   color: #FF8A88;
 }
 
-.alert-message {
+/* Raw error code + detail, kept for honest debugging */
+.alert-detail {
+  display: inline-block;
+  margin-top: 0.4rem;
   font-family: var(--font-mono);
-  font-size: 0.78rem;
-  line-height: 1.45;
+  font-size: 0.74rem;
+  color: var(--make-muted);
+}
+
+.alert-message {
+  font-family: var(--font-sans);
+  font-size: 0.9rem;
+  line-height: 1.5;
   background-color: var(--make-surface-0);
   color: var(--make-text-strong);
   padding: 0.6rem 0.75rem;
@@ -2412,39 +2631,96 @@ select:focus-visible {
 }
 
 .workspace-mode-nav {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  gap: 0.25rem;
+}
+
+/* Stage tracker (Describe -> Questions -> Plan -> Build) */
+.stage-tracker-list {
+  list-style: none;
+  margin: 0;
   padding: 0.22rem;
+  display: flex;
+  align-items: center;
+  gap: 0.15rem;
   border-radius: var(--radius-md);
   background-color: var(--make-surface-1);
   border: 1px solid var(--make-surface-300);
 }
 
-.mode-toggle-btn {
+.stage-item {
+  display: flex;
+  align-items: center;
+}
+
+.stage-item + .stage-item::before {
+  content: "";
+  width: 0.6rem;
+  height: 1px;
+  margin-right: 0.15rem;
+  background-color: var(--make-surface-300);
+}
+
+.stage-pill {
   min-height: var(--min-touch-target);
-  padding: 0.4rem 0.9rem;
+  padding: 0.4rem 0.7rem;
   border: none;
   border-radius: var(--radius-sm);
   background: transparent;
-  color: var(--make-soft);
+  color: var(--make-muted);
   font-family: var(--font-sans);
   font-size: 0.82rem;
   font-weight: 600;
-  cursor: pointer;
   white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.stage-num {
+  width: 1.3rem;
+  height: 1.3rem;
+  border-radius: 50%;
+  border: 1px solid currentColor;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+
+button.stage-pill {
+  cursor: pointer;
   transition: background-color 0.15s ease, color 0.15s ease;
 }
 
-.mode-toggle-btn:hover {
+button.stage-pill:not(:disabled):hover {
   color: var(--make-text);
   background-color: var(--make-surface-200);
 }
 
-.mode-toggle-btn.active {
+button.stage-pill:disabled {
+  cursor: not-allowed;
+}
+
+.stage-item.is-done .stage-pill {
+  color: var(--make-soft);
+}
+
+.stage-item.is-done .stage-num {
+  background-color: var(--make-success);
+  border-color: var(--make-success);
+  color: #000000;
+}
+
+.stage-item.is-current .stage-pill {
   background-color: var(--make-gold);
   color: #000000;
   font-weight: 700;
+}
+
+.stage-item.is-current .stage-num {
+  border-color: #000000;
 }
 
 /* Stage 1: Discovery Interview */
@@ -2832,6 +3108,73 @@ select:focus-visible {
   font-family: var(--font-sans);
   font-size: 0.92rem;
   line-height: 1.45;
+}
+
+.build-complete-banner {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.build-complete-text {
+  margin: 0;
+  color: var(--make-soft);
+}
+
+.build-complete-actions {
+  list-style: none;
+  margin: 0.25rem 0 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+/* Toast sits just above the docked chat bar */
+.app-toast {
+  position: absolute; /* centered over the main column, not the window */
+  left: 50%;
+  bottom: 7.5rem;
+  transform: translateX(-50%);
+  z-index: 60;
+  width: max-content;
+  max-width: calc(100% - 2rem);
+  padding: 0.5rem 0.5rem 0.5rem 1rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--make-success);
+  background-color: var(--make-surface-1);
+  box-shadow: var(--shadow-card);
+  color: var(--make-text);
+  font-family: var(--font-sans);
+  font-size: 0.9rem;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.app-toast.is-error {
+  border-color: var(--make-danger);
+}
+
+.app-toast-text {
+  flex: 1;
+}
+
+.btn-toast-action {
+  min-height: var(--min-touch-target);
+  padding: 0.4rem 0.9rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--make-gold);
+  background: transparent;
+  color: var(--make-gold);
+  font-family: var(--font-sans);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.btn-toast-action:hover {
+  background-color: var(--make-gold);
+  color: #000000;
 }
 
 .build-step-controls {
@@ -3400,6 +3743,25 @@ select:focus-visible {
   flex: 1;
 }
 
+.team-role-badge,
+.team-you-badge {
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  font-weight: 700;
+  padding: 0.1rem 0.4rem;
+  border-radius: var(--radius-sm);
+}
+
+.team-role-badge {
+  background-color: var(--make-gold);
+  color: #000000;
+}
+
+.team-you-badge {
+  border: 1px solid var(--make-surface-300);
+  color: var(--make-soft);
+}
+
 .btn-remove-member {
   min-height: var(--min-touch-target);
   padding: 0.35rem 0.7rem;
@@ -3443,7 +3805,7 @@ select:focus-visible {
   }
 
   .hero-wordmark {
-    font-size: 7.5rem;
+    font-size: 5.5rem;
   }
 }
 
@@ -3473,6 +3835,15 @@ select:focus-visible {
     box-shadow: 0 0 40px rgba(0, 0, 0, 0.75);
   }
 
+  /* Pin the shell to the viewport so the center frame scrolls and the chat
+     bar stays docked; without a definite body height, main grew to its
+     content and pushed the dock below the fold. */
+  body.app-shell {
+    height: 100dvh;
+    overflow: hidden;
+    overflow: clip; /* also blocks programmatic/focus scrolling of the shell */
+  }
+
   .center-workspace {
     height: 100dvh;
     width: 100%;
@@ -3492,6 +3863,14 @@ select:focus-visible {
   .btn-drawer-toggle {
     padding: 0.4rem 0.7rem;
     font-size: 0.78rem;
+  }
+
+  .drawer-toggle-label {
+    display: none;
+  }
+
+  .drawer-toggle-label-short {
+    display: inline;
   }
 
   .center-response-frame {
@@ -3523,14 +3902,27 @@ select:focus-visible {
   .workspace-mode-nav {
     order: 3;
     width: 100%;
-    justify-content: stretch;
   }
 
-  .mode-toggle-btn {
+  .stage-tracker-list {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .stage-item {
     flex: 1;
-    text-align: center;
-    padding: 0.4rem 0.55rem;
-    font-size: 0.8rem;
+  }
+
+  .stage-item + .stage-item::before {
+    display: none;
+  }
+
+  .stage-pill {
+    width: 100%;
+    justify-content: center;
+    padding: 0.35rem 0.3rem;
+    font-size: 0.74rem;
+    gap: 0.3rem;
   }
 
   .discovery-textarea,
@@ -3548,6 +3940,61 @@ select:focus-visible {
   .discovery-actions > button,
   .plan-overview-cta-group > button,
   .build-step-controls > button {
+    width: 100%;
+  }
+
+  /* Plan step list: primary "Build This Step" spans the row */
+  .step-status-footer .btn-jump-step {
+    width: 100%;
+    order: -1;
+  }
+
+  /* Compact progress strip on small screens: label + bar only */
+  .project-progress-strip {
+    padding: 0.5rem 0.75rem;
+    gap: 0.35rem;
+  }
+
+  .progress-strip-cheer,
+  .progress-subsystem-minis {
+    display: none;
+  }
+
+  /* Build mode: primary action first, Previous last */
+  .build-step-controls > .btn-step-next {
+    order: -1;
+  }
+
+  .build-step-controls > .btn-step-nav {
+    order: 1;
+  }
+
+  /* Step position is already in "STEP N OF M"; the strip shows completion */
+  .build-progress-bar {
+    display: none;
+  }
+
+  /* The sticky CTA below replaces the in-card Start / Generate buttons */
+  .plan-overview-cta-group > .btn-start-build,
+  .discovery-actions > .btn-generate-plan,
+  .build-step-controls > .btn-step-next {
+    display: none;
+  }
+
+  /* Toast at the top on small screens so it never covers the sticky CTA */
+  .app-toast {
+    top: 7.75rem;
+    bottom: auto;
+  }
+
+  /* Sticky Start Build above the chat bar while reviewing the plan */
+  .mobile-build-cta-row {
+    display: block;
+    max-width: 780px;
+    margin: 0 auto 0.5rem auto;
+  }
+
+  .mobile-build-cta-row .btn-start-build {
     width: 100%;
   }
 
@@ -3687,6 +4134,7 @@ select:focus-visible {
     flex-direction: row;
     height: 100vh;
     overflow: hidden;
+    overflow: clip; /* also blocks programmatic/focus scrolling of the shell */
   }
 
   .sidebar-left {
@@ -3709,8 +4157,8 @@ select:focus-visible {
   }
 
   .hero-wordmark {
-    font-size: 10rem;
-    margin-top: -1.5rem;
+    font-size: 6.5rem;
+    margin-top: -0.75rem;
   }
 
   .watts-hero-heading {

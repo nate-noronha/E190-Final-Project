@@ -139,13 +139,16 @@ def test_key_semantic_landmarks_present():
         "button",
         "code",
         "kbd",
-        "time",
     ]
 
     for landmark in required_landmarks:
         assert landmark in collector.tags, (
             f"Expected semantic landmark <{landmark}> was not found in template!"
         )
+
+    # Chat messages (with their <time> stamps) are rendered by app.js, not the template.
+    js = JS_PATH.read_text(encoding="utf-8")
+    assert '<time class="chat-time">' in js
 
 
 def test_mobile_first_viewport_meta():
