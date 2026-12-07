@@ -697,6 +697,43 @@
     }
   });
 
+  /* --------------------------------------------------------------------------
+     Welcome starters: idea chips pre-fill the prompt (never auto-send, so the
+     LLM is only called on an explicit submit); sample-plan chips open presets.
+     -------------------------------------------------------------------------- */
+  welcomeHero?.addEventListener("click", (e) => {
+    const ideaBtn = e.target.closest(".idea-chip");
+    if (ideaBtn && chatInput) {
+      chatInput.value = ideaBtn.dataset.idea || "";
+      chatInput.dispatchEvent(new Event("input", { bubbles: true }));
+      chatInput.focus();
+      if (chatActionStatus) {
+        chatActionStatus.textContent = "Edit the idea if you like, then press Enter or the send button.";
+      }
+      return;
+    }
+    const presetBtn = e.target.closest(".starter-chip[data-preset-key]");
+    if (presetBtn) {
+      loadPresetProject(presetBtn.dataset.presetKey);
+    }
+  });
+
+  /* Chat section only appears once there is something in it (a message,
+     a loader, or an error), so the welcome screen isn't duplicated. */
+  const copilotChatSection = document.getElementById("copilot-chat-section");
+  function syncChatSectionVisibility() {
+    if (!copilotChatSection) return;
+    const hasMessages = !!chatThreadList && chatThreadList.children.length > 0;
+    const hasError = !!chatAlertBox && !chatAlertBox.hasAttribute("hidden");
+    copilotChatSection.hidden = !(hasMessages || hasError);
+  }
+  if (copilotChatSection) {
+    const chatObserver = new MutationObserver(syncChatSectionVisibility);
+    if (chatThreadList) chatObserver.observe(chatThreadList, { childList: true });
+    if (chatAlertBox) chatObserver.observe(chatAlertBox, { attributes: true, attributeFilter: ["hidden"] });
+    syncChatSectionVisibility();
+  }
+
   btnNewProject?.addEventListener("click", () => {
     currentProjectId = null;
     currentProject = null;
@@ -713,6 +750,8 @@
     resetChatBranchesUI();
     renderTeamPanel(null);
     renderBOMTable([]);
+    hideChatError();
+    if (chatThreadList) chatThreadList.innerHTML = "";
     if (stepsList) stepsList.innerHTML = "";
     if (discoveryQuestionsList) discoveryQuestionsList.innerHTML = "";
     if (discoveryExtraNotes) discoveryExtraNotes.value = "";
@@ -3202,7 +3241,7 @@
       li.dataset.messageId = String(messageId);
     }
 
-    const authorLabel = isUser ? "[STUDENT]" : "[ASSISTANT • GEMINI 2.0]";
+    const authorLabel = isUser ? "[YOU]" : "[WALLY]";
     const timeLabel = formatTime();
     const inheritedTagHtml = isInherited ? `<span class="chat-inherited-tag">[INHERITED]</span>` : "";
 

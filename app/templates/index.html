@@ -126,6 +126,22 @@
         <span class="watts-eyebrow-pill">Claremont Colleges &bull; Shop Co-Pilot</span>
         <h2 class="watts-hero-heading">Ready when you are.</h2>
         <p class="watts-hero-sub">Describe your hardware prototype below &mdash; Wally will ask a few clarifying questions to zero in on your vision before building your step-by-step plan.</p>
+
+        <section class="hero-starters" aria-labelledby="hero-ideas-label">
+          <h3 id="hero-ideas-label" class="hero-starters-label">Not sure where to start? Try an idea</h3>
+          <ul class="idea-chips-list">
+            <li><button type="button" class="idea-chip" data-idea="A soil-moisture sensor that texts me when my desk plant needs water">Plant-watering sensor</button></li>
+            <li><button type="button" class="idea-chip" data-idea="A laser-cut acrylic phone stand with a hidden cable channel">Laser-cut phone stand</button></li>
+            <li><button type="button" class="idea-chip" data-idea="A small line-following robot car for a class demo">Line-following robot</button></li>
+          </ul>
+
+          <h3 class="hero-starters-label">Or explore a finished sample plan</h3>
+          <ul class="starter-chips-list">
+            <li><button type="button" class="starter-chip is-quiet" data-preset-key="solar-tracker"><strong>Solar Tracker Gimbal</strong><span>Lathe, mill &amp; arbor press</span></button></li>
+            <li><button type="button" class="starter-chip is-quiet" data-preset-key="pendulum-cart"><strong>Inverted Pendulum Cart</strong><span>Controls &amp; motors</span></button></li>
+            <li><button type="button" class="starter-chip is-quiet" data-preset-key="auv-hull"><strong>AUV Pressure Hull</strong><span>Sealing &amp; machining</span></button></li>
+          </ul>
+        </section>
       </section>
 
       <!-- STAGE 1: DISCOVERY INTERVIEW (ZERO DIVS) -->
@@ -270,9 +286,9 @@
       </section>
 
       <!-- CONVERSATIONAL REFINEMENT STREAM (CHAT) -->
-      <section class="copilot-chat-section" aria-label="Project Fabrication Assistant Chat">
+      <section id="copilot-chat-section" class="copilot-chat-section" aria-label="Chat with Wally" hidden>
         <header class="section-subhead">
-          <h3 class="subhead-title">CONVERSATIONAL FABRICATION ASSISTANT</h3>
+          <h3 class="subhead-title">CHAT WITH WALLY</h3>
           <span class="subhead-badge" id="chat-status-badge">[STATUS: READY]</span>
         </header>
 
@@ -296,15 +312,6 @@
         <progress id="chat-progress" class="stark-progress" value="0" max="100" aria-label="Chat query progress" hidden></progress>
 
         <ul class="chat-thread" id="chat-thread-list">
-          <li class="chat-message chat-model">
-            <article class="chat-bubble">
-              <header class="chat-meta">
-                <strong class="chat-author">[ASSISTANT &bull; GEMINI 2.0]</strong>
-                <time class="chat-time">SYSTEM</time>
-              </header>
-              <p class="chat-text">Welcome to the MAKE Prototyping Assistant. Describe a new build or ask specific questions in the prompt bar below, or click "Subsystems &amp; Shop Tools" in the top-right to inspect BOM parts, Campus Stockroom inventory, or 3D CAD.</p>
-            </article>
-          </li>
         </ul>
       </section>
     </section>

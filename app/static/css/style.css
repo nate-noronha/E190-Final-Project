@@ -715,6 +715,78 @@ select:focus-visible {
   margin-top: 0.85rem;
 }
 
+/* Welcome starters: idea pills + quiet sample-plan cards */
+.hero-starters {
+  width: 100%;
+  max-width: 640px;
+  margin-top: 1rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.hero-starters-label {
+  font-family: var(--font-sans);
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--make-soft);
+  margin-top: 0.4rem;
+}
+
+.idea-chips-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+}
+
+.idea-chip {
+  min-height: var(--min-touch-target);
+  padding: 0.5rem 1rem;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--make-surface-300);
+  background-color: var(--make-surface-100);
+  color: var(--make-text);
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.idea-chip:hover {
+  border-color: var(--make-gold);
+  background-color: var(--make-surface-200);
+}
+
+.starter-chip.is-quiet {
+  background-color: var(--make-surface-100);
+  border: 1px solid var(--make-surface-300);
+  box-shadow: none;
+}
+
+.starter-chip.is-quiet:hover {
+  border-color: var(--make-gold);
+  background-color: var(--make-surface-200);
+}
+
+.starter-chip.is-quiet strong {
+  color: var(--make-text);
+}
+
+.starter-chip.is-quiet span {
+  color: var(--make-soft);
+}
+
+.copilot-chat-section[hidden] {
+  display: none !important;
+}
+
 /* Gold glowing buttons (HeroUI color=primary variant=shadow radius=sm) */
 .starter-chip {
   width: 100%;
@@ -3476,7 +3548,7 @@ select:focus-visible {
   }
 
   .hero-wordmark {
-    font-size: 7.5rem;
+    font-size: 5.5rem;
   }
 }
 
@@ -3742,8 +3814,8 @@ select:focus-visible {
   }
 
   .hero-wordmark {
-    font-size: 10rem;
-    margin-top: -1.5rem;
+    font-size: 6.5rem;
+    margin-top: -0.75rem;
   }
 
   .watts-hero-heading {
