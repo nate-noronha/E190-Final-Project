@@ -518,7 +518,6 @@ def test_phase4_block_diagram_and_external_guides_elements():
 
     for expected_id in (
         "project-block-diagram",
-        "btn-toggle-diagram-source",
         "block-diagram-canvas",
         "block-diagram-source",
         "plan-guides-section",
@@ -542,6 +541,10 @@ def test_phase4_block_diagram_and_external_guides_elements():
     assert "external_guides" in js
     assert "mermaid" in js
     assert 'securityLevel: "strict"' in js
+    # "View Mermaid Code" toggle was removed; the source only appears as a render fallback.
+    assert "btn-toggle-diagram-source" not in content
+    assert "View Mermaid Code" not in content + js
+    assert "setDiagramSourceExpanded(true)" in js
 
 
 def test_phase5_forkable_chat_elements():

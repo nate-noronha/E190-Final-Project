@@ -146,7 +146,6 @@
 
   // Phase 4 Block Diagram & External Reference Guides DOM Elements
   const projectBlockDiagram = document.getElementById("project-block-diagram");
-  const btnToggleDiagramSource = document.getElementById("btn-toggle-diagram-source");
   const blockDiagramCanvas = document.getElementById("block-diagram-canvas");
   const blockDiagramSourceWrap = document.getElementById("block-diagram-source-wrap");
   const blockDiagramSource = document.getElementById("block-diagram-source");
@@ -1716,14 +1715,11 @@
     return lines.join("\n");
   }
 
+  // The raw Mermaid source is only shown as a fallback when the diagram can't render.
   function setDiagramSourceExpanded(expanded) {
     if (blockDiagramSourceWrap) {
       if (expanded) blockDiagramSourceWrap.removeAttribute("hidden");
       else blockDiagramSourceWrap.setAttribute("hidden", "");
-    }
-    if (btnToggleDiagramSource) {
-      btnToggleDiagramSource.setAttribute("aria-expanded", expanded ? "true" : "false");
-      btnToggleDiagramSource.textContent = expanded ? "Hide Mermaid Code" : "View Mermaid Code";
     }
   }
 
@@ -1837,11 +1833,6 @@
           : `<li class="guide-empty-item">Generate or load a project plan to inspect external reference guides and similar builds.</li>`;
     }
   }
-
-  btnToggleDiagramSource?.addEventListener("click", () => {
-    const isHidden = blockDiagramSourceWrap?.hasAttribute("hidden");
-    setDiagramSourceExpanded(Boolean(isHidden));
-  });
 
   async function persistCurrentStepOrder(newOrder) {
     if (!currentProjectId) return;
