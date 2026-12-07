@@ -280,6 +280,9 @@ def test_digikey_oauth2_search_pinout_extraction_and_honest_503(
         assert "41-SMD Module" in updated_ext["pinout_summary"]
         assert "Number of I/O: 36" in updated_ext["pinout_summary"]
         assert updated_ext["datasheet_url"].endswith(".pdf")
+        assert updated_ext["digikey_status"] == "found"
+        campus = next(b for b in edata["bom_items"] if b["part_name"] == "6061 Aluminum Bar")
+        assert campus["digikey_status"] is None  # campus stock is never looked up
 
         # Cross-user isolation check
         client.post(
@@ -302,6 +305,7 @@ def test_digikey_oauth2_search_pinout_extraction_and_honest_503(
         assert persisted.digikey_part_number == "1965-ESP32-S3-WROOM-1-N8-ND"
         assert persisted.unit_price_usd == 3.45
         assert "Number of I/O: 36" in (persisted.pinout_summary or "")
+        assert persisted.digikey_status == "found"
 
 
 def test_init_db_idempotent_phase7_bom_columns_migration(tmp_path, monkeypatch):
@@ -333,9 +337,65 @@ def test_init_db_idempotent_phase7_bom_columns_migration(tmp_path, monkeypatch):
         "product_url",
         "datasheet_url",
         "pinout_summary",
+        "digikey_status",
     ):
         assert expected in cols
     reset_engine()
+
+
+def test_digikey_no_match_is_saved_as_not_found(client: TestClient, session: Session, monkeypatch):
+    """A part DigiKey can't find is remembered as not_found so the BOM can say so."""
+    monkeypatch.setenv("DIGIKEY_CLIENT_ID", "test-client-id")
+    monkeypatch.setenv("DIGIKEY_CLIENT_SECRET", "test-client-secret")
+
+    owner_res = client.post(
+        "/api/auth/register",
+        json={"name": "Bea", "email": "bea_dk@hmc.edu", "password": "password123"},
+    )
+    owner_id = owner_res.json()["id"]
+    pid = client.post(
+        "/api/projects",
+        json={"title": "Odd Part", "description": "Uses a custom part", "student_id": owner_id},
+    ).json()["id"]
+    session.add(
+        ProjectBOMItem(
+            project_id=pid,
+            part_name="Hand-carved walnut knob",
+            quantity_needed=1,
+            source_status=BOMSourceStatusEnum.EXTERNAL_PURCHASE_NEEDED,
+        )
+    )
+    session.commit()
+
+    def dk_handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/v1/oauth2/token":
+            return httpx.Response(200, json={"access_token": "tok", "expires_in": 600})
+        if request.url.path == "/products/v4/search/keyword":
+            return httpx.Response(200, json={"Products": []})
+        return httpx.Response(404)
+
+    dk_svc = DigiKeyService(
+        client_factory=lambda: httpx.Client(transport=httpx.MockTransport(dk_handler))
+    )
+    app.dependency_overrides[get_digikey_service] = lambda: dk_svc
+    try:
+        res = client.post(f"/api/projects/{pid}/bom/enrich-digikey")
+    finally:
+        app.dependency_overrides.pop(get_digikey_service, None)
+
+    assert res.status_code == 200
+    data = res.json()
+    assert data["enriched_count"] == 0
+    item = data["bom_items"][0]
+    assert item["digikey_status"] == "not_found"
+    assert item["digikey_part_number"] is None
+
+    reset_engine()
+    with Session(get_engine()) as verify_sess:
+        persisted = verify_sess.exec(
+            select(ProjectBOMItem).where(ProjectBOMItem.project_id == pid)
+        ).one()
+        assert persisted.digikey_status == "not_found"
 
 
 def test_digikey_keyword_candidates_simplify_llm_part_names():

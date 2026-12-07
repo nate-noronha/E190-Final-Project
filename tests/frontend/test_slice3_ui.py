@@ -641,7 +641,9 @@ def test_phase7_hmc_scraper_and_digikey_elements():
     css = CSS_PATH.read_text(encoding="utf-8")
     for expected_css in (
         ".digikey-toolbar",
-        ".btn-lookup-digikey",
+        ".btn-view-digikey",
+        ".bom-dk-status--found",
+        ".bom-dk-status--missing",
         ".hmc-equipment-list",
         ".hmc-equipment-card",
     ):
@@ -651,3 +653,8 @@ def test_phase7_hmc_scraper_and_digikey_elements():
     assert "/api/integrations/hmc/sync" in js
     assert "/api/integrations/hmc/equipment" in js
     assert "/bom/enrich-digikey" in js
+    # Per-row "Refresh DigiKey" and the small "DigiKey Page" link were removed.
+    assert "Refresh DigiKey" not in js
+    assert ">DigiKey Page<" not in js
+    assert "Available on DigiKey" in js
+    assert "Not found on DigiKey" in js

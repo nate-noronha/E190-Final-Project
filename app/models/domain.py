@@ -101,6 +101,8 @@ class ProjectBOMItem(SQLModel, table=True):
     product_url: Optional[str] = Field(default=None, max_length=500)
     datasheet_url: Optional[str] = Field(default=None, max_length=500)
     pinout_summary: Optional[str] = Field(default=None)
+    # Result of the last DigiKey lookup: "found", "not_found", or None (never checked).
+    digikey_status: Optional[str] = Field(default=None, max_length=20)
 
 
 class ChatThread(SQLModel, table=True):

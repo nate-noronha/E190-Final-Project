@@ -150,6 +150,10 @@ def init_db():
             bom_migrations.append(
                 "ALTER TABLE project_bom_items ADD COLUMN pinout_summary TEXT"
             )
+        if "digikey_status" not in bom_cols:
+            bom_migrations.append(
+                "ALTER TABLE project_bom_items ADD COLUMN digikey_status VARCHAR(20)"
+            )
         if bom_migrations:
             with engine.begin() as conn:
                 for ddl in bom_migrations:

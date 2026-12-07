@@ -118,6 +118,7 @@ class ProjectBOMItemRead(BaseModel):
     product_url: Optional[str] = None
     datasheet_url: Optional[str] = None
     pinout_summary: Optional[str] = None
+    digikey_status: Optional[str] = None
 
     model_config = {"from_attributes": True}
 
