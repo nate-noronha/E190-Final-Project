@@ -3028,6 +3028,73 @@ button.stage-pill:disabled {
   line-height: 1.45;
 }
 
+.build-complete-banner {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.build-complete-text {
+  margin: 0;
+  color: var(--make-soft);
+}
+
+.build-complete-actions {
+  list-style: none;
+  margin: 0.25rem 0 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+/* Toast sits just above the docked chat bar */
+.app-toast {
+  position: absolute; /* centered over the main column, not the window */
+  left: 50%;
+  bottom: 7.5rem;
+  transform: translateX(-50%);
+  z-index: 60;
+  width: max-content;
+  max-width: calc(100% - 2rem);
+  padding: 0.5rem 0.5rem 0.5rem 1rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--make-success);
+  background-color: var(--make-surface-1);
+  box-shadow: var(--shadow-card);
+  color: var(--make-text);
+  font-family: var(--font-sans);
+  font-size: 0.9rem;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.app-toast.is-error {
+  border-color: var(--make-danger);
+}
+
+.app-toast-text {
+  flex: 1;
+}
+
+.btn-toast-action {
+  min-height: var(--min-touch-target);
+  padding: 0.4rem 0.9rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--make-gold);
+  background: transparent;
+  color: var(--make-gold);
+  font-family: var(--font-sans);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.btn-toast-action:hover {
+  background-color: var(--make-gold);
+  color: #000000;
+}
+
 .build-step-controls {
   justify-content: space-between;
   padding-top: 0.75rem;

@@ -277,7 +277,13 @@
           </aside>
 
           <aside id="build-complete-banner" class="build-complete-banner" role="status" hidden>
-            <strong>&#10003; All Build Steps Completed!</strong> Review the full roadmap in Plan Overview or ask Wally for final assembly &amp; testing checks below.
+            <strong>&#10003; Every step is done &mdash; nice work!</strong>
+            <p class="build-complete-text">Before you call it finished, run a final check and save a record of what you built.</p>
+            <menu class="build-complete-actions">
+              <button type="button" id="btn-final-checks" class="btn-step-next">Ask Wally for Final Checks</button>
+              <button type="button" id="btn-export-build-log" class="btn-secondary-inline">Download Build Log</button>
+              <button type="button" id="btn-complete-back-to-plan" class="btn-secondary-inline">Back to Plan</button>
+            </menu>
           </aside>
 
           <menu class="build-step-controls">
@@ -337,6 +343,12 @@
         <p id="chat-action-status" class="action-status-pill chat-status-pill" role="status" aria-live="polite">Chat ready &bull; Describe your build or ask a question.</p>
       </form>
     </footer>
+
+    <!-- TRANSIENT TOAST (step completion + undo) -->
+    <aside id="app-toast" class="app-toast" role="status" aria-live="polite" hidden>
+      <span id="app-toast-text" class="app-toast-text"></span>
+      <button type="button" id="btn-toast-action" class="btn-toast-action" hidden>Undo</button>
+    </aside>
 
     <!-- HIGHLIGHT-TO-ASK FLOATING POPOVER (ZERO DIVS) -->
     <aside id="highlight-ask-popover" class="highlight-ask-popover" role="tooltip" aria-label="Ask Wally about highlighted text" hidden>

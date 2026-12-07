@@ -1942,11 +1942,18 @@
     }
     if (btnCompleteNextStep) {
       const isLast = currentStepOrder >= steps.length;
+      const nextTitle = !isLast ? String(steps[currentStepOrder]?.title || "") : "";
+      const shortNext = nextTitle.length > 30 ? `${nextTitle.slice(0, 29).trimEnd()}…` : nextTitle;
       btnCompleteNextStep.textContent = isLast
         ? isDone
           ? "Completed ✓"
           : "Complete Final Step ✓"
-        : "Complete & Next Step →";
+        : isDone
+          ? `Next: ${shortNext || "Next Step"} →`
+          : `Done · Next: ${shortNext || "Next Step"} →`;
+      btnCompleteNextStep.title = nextTitle ? `Mark this step done and go to: ${nextTitle}` : "";
+      // Once everything is built, the completion banner's actions take over.
+      btnCompleteNextStep.hidden = isLast && isDone && allDone;
     }
 
     if (chatStatusBadge) {
@@ -2142,48 +2149,91 @@
     chatInput.scrollIntoView({ behavior: "smooth", block: "nearest" });
   });
 
+  /* --------------------------------------------------------------------------
+     Toast: short confirmation with an optional action (e.g. Undo).
+     -------------------------------------------------------------------------- */
+  const appToast = document.getElementById("app-toast");
+  const appToastText = document.getElementById("app-toast-text");
+  const btnToastAction = document.getElementById("btn-toast-action");
+  let toastTimer = null;
+  let toastActionHandler = null;
+
+  function hideToast() {
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = null;
+    toastActionHandler = null;
+    appToast?.setAttribute("hidden", "");
+  }
+
+  function showToast(message, { actionLabel = "", onAction = null, isError = false, durationMs = 6000 } = {}) {
+    if (!appToast || !appToastText) return;
+    if (toastTimer) clearTimeout(toastTimer);
+    appToastText.textContent = message;
+    appToast.classList.toggle("is-error", isError);
+    toastActionHandler = onAction;
+    if (btnToastAction) {
+      btnToastAction.textContent = actionLabel;
+      btnToastAction.hidden = !(actionLabel && onAction);
+    }
+    appToast.removeAttribute("hidden");
+    toastTimer = setTimeout(hideToast, durationMs);
+  }
+
+  btnToastAction?.addEventListener("click", async () => {
+    const handler = toastActionHandler;
+    hideToast();
+    if (handler) await handler();
+  });
+
+  /* Persist a step's completion (server for saved projects, locally for
+     samples) and sync every view of it. Returns false on failure. */
+  async function setStepCompleted(step, isCompleted) {
+    if (currentProjectId && Number.isInteger(Number(step.id))) {
+      const studentId = await ensureStudentUser();
+      if (!studentId) return false;
+      try {
+        const response = await fetch(`/api/steps/${step.id}/toggle-complete`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "same-origin",
+          body: JSON.stringify({ student_id: studentId, is_completed: isCompleted }),
+        });
+        if (!response.ok) {
+          const errPayload = await response.json().catch(() => ({}));
+          showToast(`Couldn't update the step: ${errPayload.detail || response.statusText}. Try again.`, { isError: true });
+          return false;
+        }
+        const updated = await response.json();
+        step.is_completed = Boolean(updated.is_completed);
+      } catch (err) {
+        showToast("Couldn't reach the server to update the step. Check your connection and try again.", { isError: true });
+        return false;
+      }
+    } else {
+      step.is_completed = isCompleted;
+    }
+
+    const listBtn = stepsList?.querySelector(`.btn-toggle-step[data-step-id="${step.id}"]`);
+    if (listBtn) {
+      listBtn.dataset.completed = step.is_completed ? "true" : "false";
+      listBtn.textContent = stepToggleLabel(step.is_completed);
+      listBtn.setAttribute("aria-pressed", step.is_completed ? "true" : "false");
+    }
+    renderPlanOverview(currentProject);
+    renderMotivationProgress();
+    return true;
+  }
+
   btnCompleteNextStep?.addEventListener("click", async () => {
     const steps = getFilteredBuildSteps();
-    const step = steps[currentStepOrder - 1];
+    const fromOrder = currentStepOrder;
+    const step = steps[fromOrder - 1];
     if (!step) return;
 
-    if (!step.is_completed) {
-      if (currentProjectId && Number.isInteger(Number(step.id))) {
-        const studentId = await ensureStudentUser();
-        if (!studentId) return;
-        try {
-          const response = await fetch(`/api/steps/${step.id}/toggle-complete`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            credentials: "same-origin",
-            body: JSON.stringify({
-              student_id: studentId,
-              is_completed: true,
-            }),
-          });
-          if (!response.ok) {
-            const errPayload = await response.json().catch(() => ({}));
-            alert(errPayload.detail || "Could not mark step complete.");
-            return;
-          }
-          const updated = await response.json();
-          step.is_completed = Boolean(updated.is_completed);
-        } catch (err) {
-          alert("Could not mark step complete: " + err.message);
-          return;
-        }
-      } else {
-        step.is_completed = true;
-      }
-
-      const listBtn = stepsList?.querySelector(`.btn-toggle-step[data-step-id="${step.id}"]`);
-      if (listBtn) {
-        listBtn.dataset.completed = step.is_completed ? "true" : "false";
-        listBtn.textContent = stepToggleLabel(step.is_completed);
-        listBtn.setAttribute("aria-pressed", step.is_completed ? "true" : "false");
-      }
-      renderPlanOverview(currentProject);
-      renderMotivationProgress();
+    const wasCompleted = Boolean(step.is_completed);
+    if (!wasCompleted) {
+      const ok = await setStepCompleted(step, true);
+      if (!ok) return;
     }
 
     if (currentStepOrder < steps.length) {
@@ -2194,6 +2244,65 @@
     } else {
       renderBuildModeStep();
     }
+
+    if (!wasCompleted) {
+      const opLabel = `OP ${String(step.step_order || fromOrder).padStart(2, "0")}`;
+      showToast(`${opLabel} marked done.`, {
+        actionLabel: "Undo",
+        onAction: async () => {
+          const ok = await setStepCompleted(step, false);
+          if (!ok) return;
+          currentStepOrder = fromOrder;
+          renderBuildModeStep();
+          await persistCurrentStepOrder(step.step_order || fromOrder);
+          showToast(`${opLabel} reopened.`, { durationMs: 3000 });
+        },
+      });
+    }
+  });
+
+  /* End-of-build actions */
+  document.getElementById("btn-final-checks")?.addEventListener("click", () => {
+    if (!chatInput) return;
+    chatInput.value =
+      "Every step is done. What final assembly, fit, and functional tests should I run before calling this finished?";
+    chatInput.dispatchEvent(new Event("input", { bubbles: true }));
+    chatInput.focus();
+    if (chatActionStatus) chatActionStatus.textContent = "Edit if you like, then press Enter to ask Wally.";
+  });
+
+  document.getElementById("btn-complete-back-to-plan")?.addEventListener("click", () => setWorkspaceStage("plan"));
+
+  document.getElementById("btn-export-build-log")?.addEventListener("click", () => {
+    const steps = Array.isArray(cachedSteps) ? cachedSteps : [];
+    const title = currentProject?.title || "Hardware Project";
+    const lines = [
+      `${title} — Build Log`,
+      `Exported ${new Date().toLocaleString()}`,
+      "",
+      ...steps.map((s, i) => {
+        const num = String(s.step_order || i + 1).padStart(2, "0");
+        const status = s.is_completed ? "[x]" : "[ ]";
+        const owner = s.assigned_to_name ? ` (owner: ${s.assigned_to_name})` : "";
+        const where = s.facility ? ` @ ${formatLabel(s.facility)}` : "";
+        return `${status} OP ${num} — ${s.title || ""}${where}${owner}\n    ${s.instructions || ""}`;
+      }),
+    ];
+    const bom = Array.isArray(currentProject?.bom_items) ? currentProject.bom_items : [];
+    if (bom.length > 0) {
+      lines.push("", "Bill of Materials:");
+      bom.forEach((b) => lines.push(`- ${b.part_name} × ${b.quantity_needed || 1}`));
+    }
+    const blob = new Blob([lines.join("\n")], { type: "text/plain" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${title.replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "").toLowerCase() || "build"}-log.txt`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    showToast("Build log downloaded.", { durationMs: 3000 });
   });
 
   /* ==========================================================================
@@ -3489,47 +3598,9 @@
     if (toggleBtn) {
       const stepId = toggleBtn.dataset.stepId;
       const isCurrentlyCompleted = toggleBtn.dataset.completed === "true";
-
-      if (currentProjectId && Number.isInteger(Number(stepId))) {
-        const studentId = await ensureStudentUser();
-        if (!studentId) return;
-
-        try {
-          const response = await fetch(`/api/steps/${stepId}/toggle-complete`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            credentials: "same-origin",
-            body: JSON.stringify({
-              student_id: studentId,
-              is_completed: !isCurrentlyCompleted,
-            }),
-          });
-
-          if (response.ok) {
-            const updated = await response.json();
-            toggleBtn.dataset.completed = updated.is_completed ? "true" : "false";
-            toggleBtn.textContent = stepToggleLabel(updated.is_completed);
-            toggleBtn.setAttribute("aria-pressed", updated.is_completed ? "true" : "false");
-            const matching = (cachedSteps || []).find((s) => String(s.id) === String(stepId));
-            if (matching) matching.is_completed = Boolean(updated.is_completed);
-            renderPlanOverview(currentProject);
-            renderMotivationProgress();
-          } else {
-            const errPayload = await response.json().catch(() => ({}));
-            alert(errPayload.detail || "Could not update step completion.");
-          }
-        } catch (err) {
-          alert("Could not update step completion: " + err.message);
-        }
-      } else {
-        const nextDone = !isCurrentlyCompleted;
-        toggleBtn.dataset.completed = nextDone ? "true" : "false";
-        toggleBtn.textContent = stepToggleLabel(nextDone);
-        toggleBtn.setAttribute("aria-pressed", nextDone ? "true" : "false");
-        const matching = (cachedSteps || []).find((s) => String(s.id) === String(stepId));
-        if (matching) matching.is_completed = nextDone;
-        renderPlanOverview(currentProject);
-        renderMotivationProgress();
+      const matching = (cachedSteps || []).find((s) => String(s.id) === String(stepId));
+      if (matching) {
+        await setStepCompleted(matching, !isCurrentlyCompleted);
       }
       return;
     }
