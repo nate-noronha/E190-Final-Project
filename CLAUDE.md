@@ -16,7 +16,7 @@ This project is a hardware and machining prototyping assistant for engineering s
 3.  **Database Persistence & Roles:** 
     *   Database schemas must support at least two user roles: `Student` (submits projects, reads instructions) and `Steward` (approves safety steps, manages inventory).
     *   Ensure all data writing is properly committed so that it survives redeploys.
-4.  **Aesthetic:** The UI is a minimal, rustic, black-and-white Greek theme. Use high-contrast layouts, serif fonts for headings, and clean sans-serif/monospace fonts for technical readouts. Keep the design stark and utilitarian.
+4.  **Aesthetic:** The UI follows the make.hmc.edu look: near-black surfaces with a single gold accent (`--make-gold` #EE9D22), the Righteous wordmark, Inter/Lexend for UI text, and JetBrains Mono for codes and technical readouts. Use the CSS tokens in `:root` rather than new hex values, keep gold for the one primary action on screen, and keep the layout high-contrast, stark, and utilitarian. (This replaced the earlier black-and-white Greek theme; see PROCESS.md.)
 5.  **Secrets:** Never commit API keys or database credentials to git. Always use environment variables (`os.getenv`).
 6.  **Pending Integrations:** 
     *   Leave a placeholder architecture for a third-party API integration (to be determined).

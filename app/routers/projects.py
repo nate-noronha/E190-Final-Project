@@ -8,7 +8,7 @@ Only explicit POST requests to /generate-steps and /chat trigger Gemini.
 import json
 import logging
 import secrets
-from typing import List, Optional
+from typing import Any, List, Optional
 
 from fastapi import APIRouter, Body, Depends, HTTPException
 from fastapi.responses import JSONResponse
@@ -38,10 +38,12 @@ from app.models.schemas import (
     ProjectCreate,
     ProjectDiscoverRequest,
     ProjectDiscoverResponse,
+    ProjectDraftRead,
     ProjectJoinByCodeRequest,
     ProjectMemberAddRequest,
     ProjectMemberRead,
     ProjectMemberUpdateRequest,
+    ProjectPlanCreateRequest,
     ProjectProgressUpdate,
     ProjectRead,
 )
@@ -464,29 +466,30 @@ def discover_project(
         return _gemini_error_response(exc, "discover")
 
     derived_title = (discovery.project_title or "").strip()[:200] or "Hardware Prototype"
+    draft = ProjectDraftRead(
+        title=derived_title,
+        description=payload.idea,
+        plan_summary=discovery.vision_summary,
+    )
+
+    # A brand-new idea is NOT saved here: abandoned discoveries would pile up
+    # as empty drafts. The project is created by POST /generate-plan once a
+    # plan exists. Re-running discovery on a saved project still updates it.
+    project_read: Optional[ProjectRead] = None
     if existing_project is not None:
         project = existing_project
         project.title = derived_title
         project.description = payload.idea
         project.plan_summary = discovery.vision_summary
         project.current_step_order = 1
-    else:
-        project = Project(
-            student_id=owner_id,
-            title=derived_title,
-            description=payload.idea,
-            plan_summary=discovery.vision_summary,
-            status=ProjectStatusEnum.DRAFT,
-            current_step_order=1,
-            invite_code=_generate_invite_code(),
-        )
-
-    session.add(project)
-    session.commit()
-    session.refresh(project)
+        session.add(project)
+        session.commit()
+        session.refresh(project)
+        project_read = _load_project_read(project, session)
 
     return ProjectDiscoverResponse(
-        project=_load_project_read(project, session),
+        project=project_read,
+        draft=draft,
         vision_summary=discovery.vision_summary,
         detail_level=discovery.detail_level,
         experience_level=discovery.experience_level,
@@ -502,6 +505,118 @@ def get_project(
 ) -> ProjectRead:
     """Return a single project with steps and BOM items, or 404/403."""
     project = _get_authorized_project(project_id, session, current_user)
+    return _load_project_read(project, session)
+
+
+def _persist_generated_plan(project: Project, plan: Any, session: Session) -> None:
+    """Replace a project's steps/BOM/diagram/guides with a generated plan and commit."""
+    # Clear any previously generated draft steps and BOM items for this project
+    old_steps = session.exec(
+        select(ProjectStep).where(ProjectStep.project_id == project.id)
+    ).all()
+    for s in old_steps:
+        session.delete(s)
+
+    old_bom = session.exec(
+        select(ProjectBOMItem).where(ProjectBOMItem.project_id == project.id)
+    ).all()
+    for b in old_bom:
+        session.delete(b)
+
+    sub_owner_map = {
+        m.assigned_subsystem: m.user_id
+        for m in _load_project_members(project.id, session)
+        if m.assigned_subsystem is not None
+    }
+
+    # Persist new steps (pre-assigning to teammate owning that subsystem if set)
+    for step_data in plan.steps:
+        step = ProjectStep(
+            project_id=project.id,
+            step_order=step_data.step_order,
+            subsystem=step_data.subsystem,
+            title=step_data.title,
+            instructions=step_data.instructions,
+            facility=step_data.facility,
+            safety_level=step_data.safety_level,
+            requires_steward_signoff=step_data.requires_steward_signoff,
+            safety_notes=step_data.safety_notes,
+            assigned_to_user_id=sub_owner_map.get(step_data.subsystem),
+        )
+        session.add(step)
+
+    # Persist BOM items
+    for bom_data in plan.bom_items:
+        bom = ProjectBOMItem(
+            project_id=project.id,
+            part_name=bom_data.part_name,
+            quantity_needed=bom_data.quantity_needed,
+            source_status=bom_data.source_status,
+            external_purchase_note=bom_data.external_purchase_note,
+        )
+        session.add(bom)
+
+    diagram = sanitize_mermaid_diagram(getattr(plan, "block_diagram_mermaid", None))
+    if diagram is None and plan.steps:
+        diagram = build_fallback_block_diagram(project.title, plan.steps)
+    guides = sanitize_external_guides(getattr(plan, "external_guides", None) or [])
+
+    # Save plan summary, diagram, external guides, reset active build cursor to step 1, and commit
+    project.plan_summary = plan.summary
+    project.block_diagram_mermaid = diagram
+    project.external_guides_json = json.dumps(guides) if guides else None
+    project.current_step_order = 1
+    project.status = ProjectStatusEnum.IN_PROGRESS
+    session.add(project)
+    session.commit()
+    session.refresh(project)
+
+
+@router.post("/generate-plan", status_code=201)
+def create_project_with_plan(
+    payload: ProjectPlanCreateRequest,
+    session: Session = Depends(get_session),
+    gemini: GeminiService = Depends(get_gemini_service),
+    current_user: Optional[User] = Depends(get_optional_current_user),
+):
+    """
+    Explicit user-triggered endpoint: generate a plan for a discovery draft and
+    only then save the project. If Gemini fails, nothing is persisted.
+    """
+    owner_id = current_user.id if current_user is not None else payload.student_id
+    if owner_id is None:
+        raise HTTPException(
+            status_code=422,
+            detail="student_id is required when unauthenticated.",
+        )
+
+    notes = (payload.discovery_answers or "").strip() or None
+    project = Project(
+        student_id=owner_id,
+        title=payload.title[:200],
+        description=payload.idea,
+        plan_summary=payload.vision_summary,
+        discovery_notes=notes,
+        status=ProjectStatusEnum.DRAFT,
+        current_step_order=1,
+        invite_code=_generate_invite_code(),
+    )
+
+    effective_description = _compose_effective_description(project)
+    shop_ctx = build_live_shop_context(session)
+    if shop_ctx:
+        effective_description = f"{effective_description}\n\n{shop_ctx}"
+
+    try:
+        plan = gemini.generate_project_plan(project.title, effective_description)
+    except GeminiServiceError as exc:
+        return _gemini_error_response(exc, "generate-plan")
+
+    session.add(project)
+    session.flush()  # assign project.id before steps/BOM reference it
+    _ensure_project_team_setup(project, session)
+    _persist_generated_plan(project, plan, session)
+    session.refresh(project)
     return _load_project_read(project, session)
 
 
@@ -540,67 +655,7 @@ def generate_steps(
     except GeminiServiceError as exc:
         return _gemini_error_response(exc, "generate-steps")
 
-    # Clear any previously generated draft steps and BOM items for this project
-    old_steps = session.exec(
-        select(ProjectStep).where(ProjectStep.project_id == project_id)
-    ).all()
-    for s in old_steps:
-        session.delete(s)
-
-    old_bom = session.exec(
-        select(ProjectBOMItem).where(ProjectBOMItem.project_id == project_id)
-    ).all()
-    for b in old_bom:
-        session.delete(b)
-
-    sub_owner_map = {
-        m.assigned_subsystem: m.user_id
-        for m in _load_project_members(project_id, session)
-        if m.assigned_subsystem is not None
-    }
-
-    # Persist new steps (pre-assigning to teammate owning that subsystem if set)
-    for step_data in plan.steps:
-        step = ProjectStep(
-            project_id=project_id,
-            step_order=step_data.step_order,
-            subsystem=step_data.subsystem,
-            title=step_data.title,
-            instructions=step_data.instructions,
-            facility=step_data.facility,
-            safety_level=step_data.safety_level,
-            requires_steward_signoff=step_data.requires_steward_signoff,
-            safety_notes=step_data.safety_notes,
-            assigned_to_user_id=sub_owner_map.get(step_data.subsystem),
-        )
-        session.add(step)
-
-    # Persist BOM items
-    for bom_data in plan.bom_items:
-        bom = ProjectBOMItem(
-            project_id=project_id,
-            part_name=bom_data.part_name,
-            quantity_needed=bom_data.quantity_needed,
-            source_status=bom_data.source_status,
-            external_purchase_note=bom_data.external_purchase_note,
-        )
-        session.add(bom)
-
-    diagram = sanitize_mermaid_diagram(getattr(plan, "block_diagram_mermaid", None))
-    if diagram is None and plan.steps:
-        diagram = build_fallback_block_diagram(project.title, plan.steps)
-    guides = sanitize_external_guides(getattr(plan, "external_guides", None) or [])
-
-    # Save plan summary, diagram, external guides, reset active build cursor to step 1, and commit
-    project.plan_summary = plan.summary
-    project.block_diagram_mermaid = diagram
-    project.external_guides_json = json.dumps(guides) if guides else None
-    project.current_step_order = 1
-    project.status = ProjectStatusEnum.IN_PROGRESS
-    session.add(project)
-    session.commit()
-    session.refresh(project)
-
+    _persist_generated_plan(project, plan, session)
     return _load_project_read(project, session)
 
 

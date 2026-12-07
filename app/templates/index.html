@@ -8,8 +8,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Righteous&family=Lexend:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/css/style.css?v=15">
-  <script src="/static/js/app.js?v=15" defer></script>
+  <link rel="stylesheet" href="/static/css/style.css?v=16">
+  <script src="/static/js/app.js?v=16" defer></script>
 </head>
 <body class="app-shell">
 
@@ -69,8 +69,6 @@
 
       <nav class="footer-nav" aria-label="Quick System Links">
         <ul class="footer-links-list">
-          <li><a href="/health" class="footer-link">Health API</a></li>
-          <li><a href="/api/users" class="footer-link">Users</a></li>
           <li><a href="#safety-disclaimer" class="footer-link">Safety</a></li>
         </ul>
       </nav>
@@ -94,14 +92,19 @@
         <span id="topbar-project-title" class="topbar-project-title">New Project</span>
       </section>
 
-      <nav id="workspace-mode-nav" class="workspace-mode-nav" aria-label="Workspace View Mode" hidden>
-        <button type="button" id="btn-mode-plan" class="mode-toggle-btn active" data-mode="plan" aria-pressed="true">Plan Overview</button>
-        <button type="button" id="btn-mode-build" class="mode-toggle-btn" data-mode="build" aria-pressed="false">Step-by-Step Build</button>
+      <nav id="workspace-mode-nav" class="workspace-mode-nav stage-tracker" aria-label="Project progress">
+        <ol class="stage-tracker-list">
+          <li class="stage-item" data-stage="welcome"><span class="stage-pill"><span class="stage-num" aria-hidden="true">1</span>Describe</span></li>
+          <li class="stage-item" data-stage="discovery"><span class="stage-pill"><span class="stage-num" aria-hidden="true">2</span>Questions</span></li>
+          <li class="stage-item" data-stage="plan"><button type="button" id="btn-mode-plan" class="stage-pill mode-toggle-btn" data-mode="plan" disabled><span class="stage-num" aria-hidden="true">3</span>Plan</button></li>
+          <li class="stage-item" data-stage="build"><button type="button" id="btn-mode-build" class="stage-pill mode-toggle-btn" data-mode="build" disabled><span class="stage-num" aria-hidden="true">4</span>Build</button></li>
+        </ol>
       </nav>
 
       <section class="topbar-right">
-        <button type="button" id="btn-toggle-right-drawer" class="btn-drawer-toggle" aria-expanded="false" aria-controls="right-tools-drawer">
-          <span class="drawer-toggle-label">Subsystems &amp; Shop Tools</span>
+        <button type="button" id="btn-toggle-right-drawer" class="btn-drawer-toggle" aria-expanded="false" aria-controls="right-tools-drawer" aria-label="Parts, Team &amp; Shop">
+          <span class="drawer-toggle-label" aria-hidden="true">Parts, Team &amp; Shop</span>
+          <span class="drawer-toggle-label-short" aria-hidden="true">Tools</span>
         </button>
       </section>
     </header>
@@ -126,12 +129,28 @@
         <span class="watts-eyebrow-pill">Claremont Colleges &bull; Shop Co-Pilot</span>
         <h2 class="watts-hero-heading">Ready when you are.</h2>
         <p class="watts-hero-sub">Describe your hardware prototype below &mdash; Wally will ask a few clarifying questions to zero in on your vision before building your step-by-step plan.</p>
+
+        <section class="hero-starters" aria-labelledby="hero-ideas-label">
+          <h3 id="hero-ideas-label" class="hero-starters-label">Not sure where to start? Try an idea</h3>
+          <ul class="idea-chips-list">
+            <li><button type="button" class="idea-chip" data-idea="A soil-moisture sensor that texts me when my desk plant needs water">Plant-watering sensor</button></li>
+            <li><button type="button" class="idea-chip" data-idea="A laser-cut acrylic phone stand with a hidden cable channel">Laser-cut phone stand</button></li>
+            <li><button type="button" class="idea-chip" data-idea="A small line-following robot car for a class demo">Line-following robot</button></li>
+          </ul>
+
+          <h3 class="hero-starters-label">Or explore a finished sample plan</h3>
+          <ul class="starter-chips-list">
+            <li><button type="button" class="starter-chip is-quiet" data-preset-key="solar-tracker"><strong>Solar Tracker Gimbal</strong><span>Lathe, mill &amp; arbor press</span></button></li>
+            <li><button type="button" class="starter-chip is-quiet" data-preset-key="pendulum-cart"><strong>Inverted Pendulum Cart</strong><span>Controls &amp; motors</span></button></li>
+            <li><button type="button" class="starter-chip is-quiet" data-preset-key="auv-hull"><strong>AUV Pressure Hull</strong><span>Sealing &amp; machining</span></button></li>
+          </ul>
+        </section>
       </section>
 
       <!-- STAGE 1: DISCOVERY INTERVIEW (ZERO DIVS) -->
       <section id="discovery-stage" class="discovery-stage" aria-label="Project Vision and Discovery Interview" hidden>
         <header class="discovery-header">
-          <span class="stage-eyebrow">[STAGE 1 &bull; PROJECT VISION]</span>
+          <span class="stage-eyebrow">[A FEW QUICK QUESTIONS]</span>
           <h2 id="discovery-project-title" class="discovery-title">Refine Your Project Vision</h2>
           <p id="discovery-vision-summary" class="discovery-summary"></p>
         </header>
@@ -139,10 +158,10 @@
         <aside id="discovery-alert-box" class="stark-alert-box" role="alert" hidden>
           <header class="alert-header">
             <span class="alert-icon" aria-hidden="true">&#9888;</span>
-            <strong class="alert-title" id="discovery-alert-title">PLAN GENERATION FAILED</strong>
+            <strong class="alert-title" id="discovery-alert-title">Couldn&rsquo;t build your plan</strong>
           </header>
           <p class="alert-message" id="discovery-alert-message"></p>
-          <button type="button" id="btn-retry-plan-gen" class="btn-alert-retry">RETRY</button>
+          <button type="button" id="btn-retry-plan-gen" class="btn-alert-retry">Retry</button>
         </aside>
 
         <form id="discovery-form" class="discovery-form" onsubmit="return false;">
@@ -165,12 +184,10 @@
       <section id="plan-overview-section" class="plan-overview-section" aria-label="High-Level Build Plan Overview" hidden>
         <article class="plan-summary-card">
           <header class="plan-summary-header">
-            <span class="stage-eyebrow">[STAGE 2 &bull; PLAN OVERVIEW]</span>
-            <span id="plan-completion-badge" class="subhead-badge">0 / 0 STEPS DONE</span>
+            <span class="stage-eyebrow">[PLAN OVERVIEW]</span>
           </header>
           <h2 id="plan-overview-title" class="plan-overview-title"></h2>
           <p id="plan-summary-text" class="plan-summary-text"></p>
-          <ul id="plan-subsystem-pills" class="plan-subsystem-pills" aria-label="Subsystem Step Breakdown"></ul>
           <footer class="plan-overview-footer">
             <p id="plan-bom-summary" class="plan-bom-summary"></p>
             <menu class="plan-overview-cta-group">
@@ -208,9 +225,20 @@
       <!-- MANUFACTURING STEP READER (visible in Plan Overview once steps exist) -->
       <section id="manufacturing-flow-section" class="manufacturing-flow" aria-label="Manufacturing Step Reader" hidden>
         <header class="section-subhead">
-          <h3 class="subhead-title">SEQUENTIAL MANUFACTURING OPERATIONS</h3>
-          <span class="subhead-badge" id="active-subsystem-badge">[ACTIVE SUBSYSTEM: ALL]</span>
+          <h3 class="subhead-title">BUILD STEPS</h3>
+          <span class="subhead-badge" id="active-subsystem-badge">ALL STEPS</span>
         </header>
+
+        <nav class="step-filter-nav" aria-label="Filter steps by subsystem">
+          <ul class="subsystem-list">
+            <li><button type="button" class="subsystem-btn active" data-subsystem="all" aria-pressed="true">All</button></li>
+            <li><button type="button" class="subsystem-btn" data-subsystem="mechanical" aria-pressed="false">Mechanical</button></li>
+            <li><button type="button" class="subsystem-btn" data-subsystem="electrical" aria-pressed="false">Electrical</button></li>
+            <li><button type="button" class="subsystem-btn" data-subsystem="firmware" aria-pressed="false">Firmware</button></li>
+            <li><button type="button" class="subsystem-btn" data-subsystem="assembly" aria-pressed="false">Assembly</button></li>
+            <li><button type="button" class="subsystem-btn" data-subsystem="aesthetic" aria-pressed="false">Aesthetic</button></li>
+          </ul>
+        </nav>
 
         <ol class="steps-ordered-list" id="steps-ordered-list">
         </ol>
@@ -253,12 +281,19 @@
           <p id="active-step-instructions" class="active-step-instructions"></p>
 
           <aside id="active-step-safety" class="step-safety-callout" role="note" hidden>
-            <strong class="safety-callout-title">&#9888; SHOP SAFETY REMINDER</strong>
+            <strong class="safety-callout-title">&#9888; BEFORE YOU START</strong>
+            <p id="active-step-facility-text" class="safety-callout-text" hidden></p>
             <p id="active-step-safety-text" class="safety-callout-text"></p>
           </aside>
 
           <aside id="build-complete-banner" class="build-complete-banner" role="status" hidden>
-            <strong>&#10003; All Build Steps Completed!</strong> Review the full roadmap in Plan Overview or ask Wally for final assembly &amp; testing checks below.
+            <strong>&#10003; Every step is done &mdash; nice work!</strong>
+            <p class="build-complete-text">Before you call it finished, run a final check and save a record of what you built.</p>
+            <menu class="build-complete-actions">
+              <button type="button" id="btn-final-checks" class="btn-step-next">Ask Wally for Final Checks</button>
+              <button type="button" id="btn-export-build-log" class="btn-secondary-inline">Download Build Log</button>
+              <button type="button" id="btn-complete-back-to-plan" class="btn-secondary-inline">Back to Plan</button>
+            </menu>
           </aside>
 
           <menu class="build-step-controls">
@@ -270,16 +305,16 @@
       </section>
 
       <!-- CONVERSATIONAL REFINEMENT STREAM (CHAT) -->
-      <section class="copilot-chat-section" aria-label="Project Fabrication Assistant Chat">
+      <section id="copilot-chat-section" class="copilot-chat-section" aria-label="Chat with Wally" hidden>
         <header class="section-subhead">
-          <h3 class="subhead-title">CONVERSATIONAL FABRICATION ASSISTANT</h3>
+          <h3 class="subhead-title">CHAT WITH WALLY</h3>
           <span class="subhead-badge" id="chat-status-badge">[STATUS: READY]</span>
         </header>
 
         <!-- Chat Branch Switcher Strip (Phase 5 — Zero Divs) -->
         <nav id="chat-branch-nav" class="chat-branch-nav" aria-label="Chat Conversation Branches" hidden>
           <ul id="chat-branch-list" class="chat-branch-list"></ul>
-          <button type="button" id="btn-new-fork-from-tip" class="btn-fork-branch" title="Fork a new conversation path from here">&#9741; Fork Chat</button>
+          <button type="button" id="btn-new-fork-from-tip" class="btn-fork-branch" title="Start a separate conversation branch from here">&#9741; Branch Chat</button>
         </nav>
         <p id="chat-branch-context" class="chat-branch-context" hidden></p>
 
@@ -287,43 +322,45 @@
         <aside class="stark-alert-box chat-alert-box" id="chat-alert-box" role="alert" hidden>
           <header class="alert-header">
             <span class="alert-icon" aria-hidden="true">&#9888;</span>
-            <strong class="alert-title" id="chat-alert-title">CHAT QUERY FAILED</strong>
+            <strong class="alert-title" id="chat-alert-title">Wally couldn&rsquo;t answer</strong>
           </header>
           <p class="alert-message" id="chat-alert-message"></p>
-          <button type="button" class="btn-alert-retry" id="btn-retry-chat">RETRY</button>
+          <button type="button" class="btn-alert-retry" id="btn-retry-chat">Retry</button>
         </aside>
 
         <progress id="chat-progress" class="stark-progress" value="0" max="100" aria-label="Chat query progress" hidden></progress>
 
         <ul class="chat-thread" id="chat-thread-list">
-          <li class="chat-message chat-model">
-            <article class="chat-bubble">
-              <header class="chat-meta">
-                <strong class="chat-author">[ASSISTANT &bull; GEMINI 2.0]</strong>
-                <time class="chat-time">SYSTEM</time>
-              </header>
-              <p class="chat-text">Welcome to the MAKE Prototyping Assistant. Describe a new build or ask specific questions in the prompt bar below, or click "Subsystems &amp; Shop Tools" in the top-right to inspect BOM parts, Campus Stockroom inventory, or 3D CAD.</p>
-            </article>
-          </li>
         </ul>
       </section>
     </section>
 
     <!-- BOTTOM DOCKED CHATGPT-STYLE PROMPT BAR -->
     <footer class="chatbar-dock">
+      <p id="mobile-build-cta-row" class="mobile-build-cta-row" hidden>
+        <button type="button" id="btn-mobile-start-build" class="btn-start-build">Start Step-by-Step Build &rarr;</button>
+        <button type="button" id="btn-mobile-generate-plan" class="btn-start-build" hidden>Generate Full Plan &rarr;</button>
+        <button type="button" id="btn-mobile-complete-next" class="btn-start-build" hidden>Complete &amp; Next Step &rarr;</button>
+      </p>
       <form id="chat-form" class="stark-form chat-input-form chatgpt-prompt-bar" onsubmit="return false;">
         <fieldset class="stark-fieldset chat-fieldset">
-          <legend class="sr-only">Ask Fabrication Assistant</legend>
+          <legend class="sr-only">Ask Wally</legend>
           <label for="chat-input" class="stark-label sr-only">YOUR QUESTION</label>
-          <textarea id="chat-input" name="message" class="stark-textarea chat-textarea" rows="1" placeholder="Ask anything about your build, or describe a new project..." required></textarea>
-          <button type="button" id="btn-send-chat" class="btn-action-primary chat-submit-btn" aria-label="Dispatch query">
-            <span class="sr-only">DISPATCH QUERY</span>
+          <textarea id="chat-input" name="message" class="stark-textarea chat-textarea" rows="1" placeholder="Describe a project or ask Wally..." required></textarea>
+          <button type="button" id="btn-send-chat" class="btn-action-primary chat-submit-btn" aria-label="Send to Wally">
+            <span class="sr-only">Send to Wally</span>
             <span aria-hidden="true">&uarr;</span>
           </button>
         </fieldset>
-        <p id="chat-action-status" class="action-status-pill chat-status-pill" role="status" aria-live="polite">Chat ready &bull; Describe your build or ask a question.</p>
+        <p id="chat-action-status" class="action-status-pill chat-status-pill" role="status" aria-live="polite">Describe what you want to build, or ask Wally a question.</p>
       </form>
     </footer>
+
+    <!-- TRANSIENT TOAST (step completion + undo) -->
+    <aside id="app-toast" class="app-toast" role="status" aria-live="polite" hidden>
+      <span id="app-toast-text" class="app-toast-text"></span>
+      <button type="button" id="btn-toast-action" class="btn-toast-action" hidden>Undo</button>
+    </aside>
 
     <!-- HIGHLIGHT-TO-ASK FLOATING POPOVER (ZERO DIVS) -->
     <aside id="highlight-ask-popover" class="highlight-ask-popover" role="tooltip" aria-label="Ask Wally about highlighted text" hidden>
@@ -337,30 +374,30 @@
   <!-- RIGHT EXPANDABLE PANEL: SUBSYSTEMS, BOM, STOCKROOM & CAD   -->
   <!-- (COLLAPSED BY DEFAULT — OPENS ON USER TOGGLE)                       -->
   <!-- =================================================================== -->
-  <aside id="right-tools-drawer" class="sidebar-right is-collapsed" aria-label="Subsystems and Shop Tools">
+  <aside id="right-tools-drawer" class="sidebar-right is-collapsed" aria-label="Parts, Team and Shop">
     <header class="drawer-header">
       <hgroup class="drawer-title-group">
-        <span class="drawer-eyebrow">ENGINEERING MODULES</span>
-        <h2 class="drawer-heading">Subsystems &amp; Shop Tools</h2>
+        <span class="drawer-eyebrow">PROJECT &amp; CAMPUS RESOURCES</span>
+        <h2 class="drawer-heading">Parts, Team &amp; Shop</h2>
       </hgroup>
-      <button type="button" id="btn-close-right-drawer" class="btn-drawer-close" aria-label="Close Subsystems and Shop Tools Drawer">&times;</button>
+      <button type="button" id="btn-close-right-drawer" class="btn-drawer-close" aria-label="Close Parts, Team and Shop Drawer">&times;</button>
     </header>
 
     <!-- PRIMARY ARCHITECTURAL NAVIGATION TABS -->
     <nav class="primary-nav" aria-label="Primary Navigation Tabs">
-      <ul class="nav-tabs-list">
-        <li class="nav-item">
-          <button type="button" class="nav-tab active" data-tab="tab-copilot" id="btn-tab-copilot" aria-controls="tab-copilot" aria-selected="true">
+      <ul class="nav-tabs-list" role="tablist" aria-label="Shop tool sections">
+        <li class="nav-item" role="presentation">
+          <button type="button" class="nav-tab active" data-tab="tab-copilot" id="btn-tab-copilot" role="tab" aria-controls="tab-copilot" aria-selected="true">
             <span class="tab-order">I.</span> PROJECT CO-PILOT
           </button>
         </li>
-        <li class="nav-item">
-          <button type="button" class="nav-tab" data-tab="tab-stockroom" id="btn-tab-stockroom" aria-controls="tab-stockroom" aria-selected="false">
+        <li class="nav-item" role="presentation">
+          <button type="button" class="nav-tab" data-tab="tab-stockroom" id="btn-tab-stockroom" role="tab" tabindex="-1" aria-controls="tab-stockroom" aria-selected="false">
             <span class="tab-order">II.</span> CAMPUS STOCKROOM
           </button>
         </li>
-        <li class="nav-item">
-          <button type="button" class="nav-tab" data-tab="tab-cad" id="btn-tab-cad" aria-controls="tab-cad" aria-selected="false">
+        <li class="nav-item" role="presentation">
+          <button type="button" class="nav-tab" data-tab="tab-cad" id="btn-tab-cad" role="tab" tabindex="-1" aria-controls="tab-cad" aria-selected="false">
             <span class="tab-order">III.</span> 3D CAD PREVIEW
           </button>
         </li>
@@ -370,49 +407,12 @@
     <!-- ================================================================= -->
     <!-- TAB 1: PROJECT CO-PILOT (SUBSYSTEM FILTER & BOM TABLE)           -->
     <!-- ================================================================= -->
-    <section id="tab-copilot" class="view-panel active" aria-labelledby="btn-tab-copilot">
+    <section id="tab-copilot" role="tabpanel" class="view-panel active" aria-labelledby="btn-tab-copilot">
       <header class="panel-header">
-        <span class="panel-order-tag">[MODULE: SUBSYSTEMS &amp; BOM AUDIT]</span>
-        <h2 class="panel-title">PROJECT CO-PILOT &bull; SUBSYSTEMS &amp; BOM</h2>
-        <p class="panel-desc">Filter center-screen manufacturing operations by engineering domain and audit required parts against campus stockrooms.</p>
+        <span class="panel-order-tag">[THIS PROJECT]</span>
+        <h2 class="panel-title">PROJECT CO-PILOT &bull; TEAM, PARTS &amp; GUIDES</h2>
+        <p class="panel-desc">Who&rsquo;s building what, which parts you can grab on campus versus order, and reference guides for this project.</p>
       </header>
-
-      <!-- Subsystem Selector Bar -->
-      <section class="subsystems-bar" aria-label="Subsystem Filters">
-        <header class="subsystems-bar-header">
-          <h3 class="subsystems-title">ENGINEERING SUBSYSTEMS</h3>
-          <span class="subsystems-caption">FILTER WORKFLOW BY DOMAIN</span>
-        </header>
-        <nav class="subsystem-nav" aria-label="Subsystem Navigation">
-          <ul class="subsystem-list">
-            <li>
-              <button type="button" class="subsystem-btn active" data-subsystem="all">
-                <kbd>[00]</kbd> ALL
-              </button>
-            </li>
-            <li>
-              <button type="button" class="subsystem-btn" data-subsystem="mechanical">
-                <kbd>[01]</kbd> MECHANICAL
-              </button>
-            </li>
-            <li>
-              <button type="button" class="subsystem-btn" data-subsystem="electrical">
-                <kbd>[02]</kbd> ELECTRICAL
-              </button>
-            </li>
-            <li>
-              <button type="button" class="subsystem-btn" data-subsystem="firmware">
-                <kbd>[03]</kbd> FIRMWARE
-              </button>
-            </li>
-            <li>
-              <button type="button" class="subsystem-btn" data-subsystem="assembly">
-                <kbd>[04]</kbd> ASSEMBLY
-              </button>
-            </li>
-          </ul>
-        </nav>
-      </section>
 
       <!-- Group Project Team Panel (Phase 6 — Zero Divs) -->
       <section id="drawer-team-section" class="drawer-team-section" aria-label="Group Project Team and Roles">
@@ -427,7 +427,7 @@
         </section>
 
         <ul id="team-members-list" class="team-members-list">
-          <li class="guide-empty-item">Sign in and open a saved project to assign subsystem leads or invite teammates.</li>
+          <li class="guide-empty-item">Describe your own project to invite teammates and assign subsystem leads, or paste a join code below.</li>
         </ul>
 
         <form id="team-invite-form" class="team-form" onsubmit="return false;" hidden>
@@ -472,8 +472,8 @@
       <!-- Bill of Materials (BOM) Checklist -->
       <section class="bom-section" aria-label="Bill of Materials Checklist">
         <header class="section-subhead">
-          <h3 class="subhead-title">BILL OF MATERIALS (BOM) &bull; CAMPUS VS EXTERNAL</h3>
-          <span class="subhead-badge" id="bom-items-count-badge">TOTAL ITEMS: 4</span>
+          <h3 class="subhead-title">PARTS LIST (BOM)</h3>
+          <span class="subhead-badge" id="bom-items-count-badge">NO PLAN YET</span>
         </header>
 
         <section class="digikey-toolbar" aria-label="DigiKey BOM Enrichment">
@@ -483,45 +483,24 @@
           <p id="digikey-action-status" class="action-status-pill" role="status" aria-live="polite" hidden></p>
         </section>
 
+        <ul class="bom-legend" aria-label="Sourcing status key">
+          <li><span class="source-tag in-stock">[IN_STOCK_ON_CAMPUS]</span> Pick up from a campus bin</li>
+          <li><span class="source-tag external">[EXTERNAL_PURCHASE_NEEDED]</span> Order it &mdash; check lead time</li>
+        </ul>
+
         <section class="table-container">
           <table class="stark-table" aria-label="BOM Inventory Audit Table">
             <thead>
               <tr>
-                <th scope="col">ITEM SPECIFICATION</th>
-                <th scope="col">SUBSYSTEM</th>
-                <th scope="col">REQUIRED</th>
-                <th scope="col">SOURCING STATUS</th>
-                <th scope="col">CAMPUS BIN / SKU</th>
+                <th scope="col">PART</th>
+                <th scope="col">QTY</th>
+                <th scope="col">STATUS</th>
+                <th scope="col">WHERE TO GET IT</th>
               </tr>
             </thead>
             <tbody id="bom-table-body">
-              <tr>
-                <td><strong>6061-T6 Round Bar 2.0" OD</strong></td>
-                <td><kbd>[MECHANICAL]</kbd></td>
-                <td><code>120 mm</code></td>
-                <td><span class="source-tag in-stock">[IN_STOCK_ON_CAMPUS]</span></td>
-                <td><code>BIN: MS-RND-04 &bull; SKU: MS-6061-200</code></td>
-              </tr>
-              <tr>
-                <td><strong>TMC2209 SilentStepStick Driver</strong></td>
-                <td><kbd>[ELECTRICAL]</kbd></td>
-                <td><code>2 pcs</code></td>
-                <td><span class="source-tag in-stock">[IN_STOCK_ON_CAMPUS]</span></td>
-                <td><code>BIN: EE-DRV-12 &bull; SKU: EE-TMC-2209</code></td>
-              </tr>
-              <tr>
-                <td><strong>AS5600 12-Bit Magnetic Rotary Encoder</strong></td>
-                <td><kbd>[ELECTRICAL]</kbd></td>
-                <td><code>1 pc</code></td>
-                <td><span class="source-tag external">[EXTERNAL_PURCHASE_NEEDED]</span></td>
-                <td><em>DigiKey #1568-1248-ND (Lead: 2 Days)</em></td>
-              </tr>
-              <tr>
-                <td><strong>NEMA 17 Stepper Motor 42&times;40mm</strong></td>
-                <td><kbd>[ELECTRICAL]</kbd></td>
-                <td><code>2 pcs</code></td>
-                <td><span class="source-tag in-stock">[IN_STOCK_ON_CAMPUS]</span></td>
-                <td><code>BIN: EE-MOT-08 &bull; SKU: EE-NEMA-17</code></td>
+              <tr class="bom-empty-row">
+                <td colspan="4" class="table-empty-cell">No parts yet. Your bill of materials appears here once Wally generates a plan.</td>
               </tr>
             </tbody>
           </table>
@@ -543,7 +522,7 @@
     <!-- ================================================================= -->
     <!-- TAB 2: CAMPUS STOCKROOM (INVENTORY BROWSER)                      -->
     <!-- ================================================================= -->
-    <section id="tab-stockroom" class="view-panel" aria-labelledby="btn-tab-stockroom" hidden>
+    <section id="tab-stockroom" role="tabpanel" class="view-panel" aria-labelledby="btn-tab-stockroom" hidden>
       <header class="panel-header">
         <span class="panel-order-tag">[MODULE: PHYSICAL RESOURCE INVENTORY]</span>
         <h2 class="panel-title">CAMPUS STOCKROOM &bull; SHELF CATALOG</h2>
@@ -699,7 +678,9 @@
         </li>
       </ul>
 
-      <!-- Bulk CSV Upload Module -->
+      <!-- Bulk CSV Upload Module (steward task, collapsed for students) -->
+      <details class="steward-tools">
+        <summary class="steward-tools-summary">Steward tools &bull; Bulk inventory upload</summary>
       <aside class="stark-placeholder-card" aria-label="Bulk Inventory Upload Module">
         <header class="placeholder-header">
           <span class="placeholder-tag">[MODULE &bull; BATCH INVENTORY SYNC]</span>
@@ -716,24 +697,25 @@
           <p id="csv-upload-status" class="action-status-pill" role="status" aria-live="polite">Ready for batch sync.</p>
         </form>
       </aside>
+      </details>
     </section>
 
     <!-- ================================================================= -->
     <!-- TAB 3: 3D CAD PREVIEW (CLASSMATE TOOL INTEGRATION HARNESS)       -->
     <!-- ================================================================= -->
-    <section id="tab-cad" class="view-panel" aria-labelledby="btn-tab-cad" hidden>
+    <section id="tab-cad" role="tabpanel" class="view-panel" aria-labelledby="btn-tab-cad" hidden>
       <header class="panel-header">
-        <span class="panel-order-tag">[MODULE: 3D VISUALIZATION HARNESS]</span>
-        <h2 class="panel-title">CLASSMATE CAD PREVIEW &bull; INTEGRATION HARNESS</h2>
-        <p class="panel-desc">Dedicated WebGL / Three.js viewport harness prepared for seamless docking of classmate 3D visualization and CAD analysis micro-tool.</p>
+        <span class="panel-order-tag">[COMING SOON &bull; CLASSMATE INTEGRATION]</span>
+        <h2 class="panel-title">3D CAD PREVIEW</h2>
+        <p class="panel-desc">A classmate&rsquo;s 3D viewer will plug in here. Until it&rsquo;s connected, no model or measurements are shown.</p>
       </header>
 
       <section class="cad-action-controls" aria-label="CAD Bridge Actions">
         <button type="button" id="btn-check-cad-status" class="btn-action-primary">
-          POLL CAD BRIDGE STATUS
+          Check Viewer Connection
         </button>
         <button type="button" id="btn-export-cad-stub" class="btn-action-cancel">
-          EXPORT MOCK STL JOB
+          Send Test Export
         </button>
         <p id="cad-action-status" class="action-status-pill" role="status" aria-live="polite">Bridge standby.</p>
       </section>
@@ -747,15 +729,15 @@
             <kbd class="axis-z">Z</kbd>
           </span>
           <code class="cad-telemetry-tag" id="cad-telemetry-status">[RENDER_STATUS: STANDBY &bull; THREE.JS_DOCK_READY &bull; ORTHOGRAPHIC]</code>
-          <p class="cad-prompt-text" id="cad-prompt-text">Awaiting 3D STEP / STL / GLTF Model Stream from CAD Subsystem</p>
+          <p class="cad-prompt-text" id="cad-prompt-text">No 3D model loaded yet</p>
         </section>
         <figcaption class="cad-caption">
-          <strong>FIGURE 1.1:</strong> 3D CAD preview integration boundary. Designed to accept postMessage or iframe event bus from classmate geometry analyzer.
+          The 3D viewer will appear here once the classmate CAD tool is connected.
         </figcaption>
       </figure>
 
       <aside class="cad-metadata-table-card" aria-label="Geometric Telemetry">
-        <h3 class="metadata-title">GEOMETRIC TELEMETRY &amp; INTERFERENCE AUDIT</h3>
+        <h3 class="metadata-title">GEOMETRY CHECKS (SAMPLE LIMITS &bull; NO MODEL LOADED)</h3>
         <table class="stark-table" aria-label="CAD Telemetry Table">
           <thead>
             <tr>
@@ -768,21 +750,21 @@
           <tbody>
             <tr>
               <th scope="row">BOUNDING ENVELOPE</th>
-              <td><code>140.0 &times; 85.0 &times; 62.5 mm</code></td>
+              <td><code>&mdash;</code></td>
               <td><code>150.0 &times; 100.0 &times; 100.0 mm</code></td>
-              <td><span class="source-tag in-stock">[WITHIN_BOUNDS]</span></td>
+              <td><span class="source-tag pending">[AWAITING_MODEL]</span></td>
             </tr>
             <tr>
               <th scope="row">ESTIMATED MASS</th>
-              <td><code>312.4 grams (Al + PETG)</code></td>
+              <td><code>&mdash;</code></td>
               <td><code>500.0 grams max</code></td>
-              <td><span class="source-tag in-stock">[PASS]</span></td>
+              <td><span class="source-tag pending">[AWAITING_MODEL]</span></td>
             </tr>
             <tr>
               <th scope="row">TOOL CLEARANCE</th>
-              <td><code>12.5 mm spindle clearance</code></td>
+              <td><code>&mdash;</code></td>
               <td><code>8.0 mm min</code></td>
-              <td><span class="source-tag in-stock">[NO_COLLISION]</span></td>
+              <td><span class="source-tag pending">[AWAITING_MODEL]</span></td>
             </tr>
           </tbody>
         </table>
@@ -831,8 +813,8 @@
   <dialog id="fork-chat-modal" class="stark-dialog fork-dialog" aria-labelledby="fork-modal-title">
     <form id="fork-chat-form" class="dialog-form" onsubmit="return false;">
       <header class="auth-modal-header">
-        <h2 id="fork-modal-title" class="auth-modal-title">Fork Conversation Path</h2>
-        <p id="fork-modal-hint" class="auth-modal-hint">Branch from this point to explore a separate subsystem or design angle.</p>
+        <h2 id="fork-modal-title" class="auth-modal-title">Branch This Chat</h2>
+        <p id="fork-modal-hint" class="auth-modal-hint">Explore a different subsystem or design idea without cluttering your main conversation.</p>
       </header>
 
       <section class="auth-field-group">
@@ -841,7 +823,7 @@
       </section>
 
       <section class="auth-field-group">
-        <label for="fork-subsystem-select" class="auth-label">Subsystem Focus Lens</label>
+        <label for="fork-subsystem-select" class="auth-label">Focus On</label>
         <select id="fork-subsystem-select" class="stark-select">
           <option value="">General (All Subsystems)</option>
           <option value="electrical">Electrical</option>
@@ -856,7 +838,7 @@
 
       <menu class="auth-modal-actions">
         <button type="button" id="btn-fork-cancel" class="btn-action-cancel">Cancel</button>
-        <button type="submit" id="btn-fork-submit" class="btn-action-primary">Create Fork &rarr;</button>
+        <button type="submit" id="btn-fork-submit" class="btn-action-primary">Create Branch &rarr;</button>
       </menu>
     </form>
   </dialog>

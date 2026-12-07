@@ -32,7 +32,6 @@
   const btnCloseRightDrawer = document.getElementById("btn-close-right-drawer");
 
   const welcomeHero = document.getElementById("welcome-hero");
-  const starterChips = document.querySelectorAll(".starter-chip");
 
   // Subsystems & Copilot Form
   const subsystemBtns = document.querySelectorAll(".subsystem-btn");
@@ -96,11 +95,21 @@
   const planOverviewSection = document.getElementById("plan-overview-section");
   const planOverviewTitle = document.getElementById("plan-overview-title");
   const planSummaryText = document.getElementById("plan-summary-text");
-  const planCompletionBadge = document.getElementById("plan-completion-badge");
-  const planSubsystemPills = document.getElementById("plan-subsystem-pills");
   const planBomSummary = document.getElementById("plan-bom-summary");
   const btnOpenBomDrawer = document.getElementById("btn-open-bom-drawer");
   const btnStartBuildMode = document.getElementById("btn-start-build-mode");
+  const btnMobileStartBuild = document.getElementById("btn-mobile-start-build");
+  const mobileBuildCtaRow = document.getElementById("mobile-build-cta-row");
+  const btnMobileGeneratePlan = document.getElementById("btn-mobile-generate-plan");
+  const btnMobileCompleteNext = document.getElementById("btn-mobile-complete-next");
+
+  /* Mirror the build card's primary button into the sticky mobile row. */
+  function syncMobileCompleteNext() {
+    if (!btnMobileCompleteNext || !btnCompleteNextStep) return;
+    btnMobileCompleteNext.textContent = btnCompleteNextStep.textContent;
+    btnMobileCompleteNext.disabled = btnCompleteNextStep.disabled;
+    btnMobileCompleteNext.hidden = workspaceStage !== "build" || btnCompleteNextStep.hidden;
+  }
   const manufacturingFlowSection = document.getElementById("manufacturing-flow-section");
 
   const buildModeSection = document.getElementById("build-mode-section");
@@ -116,6 +125,20 @@
   const activeStepInstructions = document.getElementById("active-step-instructions");
   const activeStepSafety = document.getElementById("active-step-safety");
   const activeStepSafetyText = document.getElementById("active-step-safety-text");
+  const activeStepFacilityText = document.getElementById("active-step-facility-text");
+
+  // Facility-level pre-flight reminders shown on every step in that space,
+  // in addition to any step-specific safety note from the plan.
+  const FACILITY_SAFETY_CHECKS = {
+    machine_shop:
+      "Machine Shop: only run machines you're checked out on. Wear safety glasses, tie back long hair and loose sleeves, and no gloves near rotating tools.",
+    wood_shop:
+      "Wood Shop: only use tools you're checked out on. Wear safety glasses and hearing protection, and keep hands clear of the blade path.",
+    makerspace:
+      "Makerspace: confirm you're trained on this machine before starting, and never leave a running laser cutter unattended.",
+    ee_stockroom:
+      "Electronics: power off before rewiring, wear eye protection while soldering, and work somewhere ventilated.",
+  };
   const buildCompleteBanner = document.getElementById("build-complete-banner");
   const btnPrevStep = document.getElementById("btn-prev-step");
   const btnAskAboutStep = document.getElementById("btn-ask-about-step");
@@ -287,7 +310,7 @@
         },
       ],
       assistantWelcome:
-        "Loaded Dual-Axis Solar Tracker Gimbal Assembly. Ask any question below or open Subsystems & Shop Tools in the top-right.",
+        "Loaded Dual-Axis Solar Tracker Gimbal Assembly. Ask any question below or open Parts, Team & Shop in the top-right.",
       block_diagram_mermaid:
         'flowchart LR\n  LDR["Optical Sensors"] --> MCU["Controller & AS5600"]\n  MCU --> DRV["Dual TMC2209 Drivers"]\n  DRV --> MOT["NEMA 17 Gimbal"]\n  MECH["6061-T6 Yoke & Bearings"] --> MOT',
       external_guides: [
@@ -550,19 +573,6 @@
     }
   });
 
-  // Starter Chips in Watts Welcome Hero
-  starterChips.forEach((chip) => {
-    chip.addEventListener("click", () => {
-      const title = chip.dataset.starterTitle || "";
-      const desc = chip.dataset.starterDesc || "";
-      if (topbarProjectTitle && title) topbarProjectTitle.textContent = title;
-      if (chatInput) {
-        chatInput.value = `${title}: ${desc}`;
-        chatInput.focus();
-      }
-    });
-  });
-
   /* ==========================================================================
      3. LEFT SIDEBAR PROJECTS LIST & SELECTION
      ========================================================================== */
@@ -677,7 +687,11 @@
     existing.innerHTML = `
       <button type="button" class="project-select-btn" data-db-project-id="${escapeHtml(String(project.id))}">
         <span class="project-item-title">${escapeHtml(project.title)}</span>
-        <span class="project-item-meta"><kbd>${stepCount} OPS</kbd> &bull; SAVED BUILD</span>
+        <span class="project-item-meta">${
+          stepCount > 0
+            ? `<kbd>${stepCount} STEPS</kbd> &bull; PLAN READY`
+            : `<kbd>DRAFT</kbd> &bull; QUESTIONS PENDING`
+        }</span>
       </button>
     `;
 
@@ -697,6 +711,43 @@
     }
   });
 
+  /* --------------------------------------------------------------------------
+     Welcome starters: idea chips pre-fill the prompt (never auto-send, so the
+     LLM is only called on an explicit submit); sample-plan chips open presets.
+     -------------------------------------------------------------------------- */
+  welcomeHero?.addEventListener("click", (e) => {
+    const ideaBtn = e.target.closest(".idea-chip");
+    if (ideaBtn && chatInput) {
+      chatInput.value = ideaBtn.dataset.idea || "";
+      chatInput.dispatchEvent(new Event("input", { bubbles: true }));
+      chatInput.focus();
+      if (chatActionStatus) {
+        chatActionStatus.textContent = "Edit the idea if you like, then press Enter or the send button.";
+      }
+      return;
+    }
+    const presetBtn = e.target.closest(".starter-chip[data-preset-key]");
+    if (presetBtn) {
+      loadPresetProject(presetBtn.dataset.presetKey);
+    }
+  });
+
+  /* Chat section only appears once there is something in it (a message,
+     a loader, or an error), so the welcome screen isn't duplicated. */
+  const copilotChatSection = document.getElementById("copilot-chat-section");
+  function syncChatSectionVisibility() {
+    if (!copilotChatSection) return;
+    const hasMessages = !!chatThreadList && chatThreadList.children.length > 0;
+    const hasError = !!chatAlertBox && !chatAlertBox.hasAttribute("hidden");
+    copilotChatSection.hidden = !(hasMessages || hasError);
+  }
+  if (copilotChatSection) {
+    const chatObserver = new MutationObserver(syncChatSectionVisibility);
+    if (chatThreadList) chatObserver.observe(chatThreadList, { childList: true });
+    if (chatAlertBox) chatObserver.observe(chatAlertBox, { attributes: true, attributeFilter: ["hidden"] });
+    syncChatSectionVisibility();
+  }
+
   btnNewProject?.addEventListener("click", () => {
     currentProjectId = null;
     currentProject = null;
@@ -712,6 +763,9 @@
     lastRenderedDiagramCode = "";
     resetChatBranchesUI();
     renderTeamPanel(null);
+    renderBOMTable([]);
+    hideChatError();
+    if (chatThreadList) chatThreadList.innerHTML = "";
     if (stepsList) stepsList.innerHTML = "";
     if (discoveryQuestionsList) discoveryQuestionsList.innerHTML = "";
     if (discoveryExtraNotes) discoveryExtraNotes.value = "";
@@ -731,7 +785,9 @@
 
   btnRefreshProjects?.addEventListener("click", async () => {
     if (!currentUser) {
-      openAuthModal("login", "Sign in to sync your private projects.");
+      if (authEnabled) {
+        openAuthModal("login", "Sign in to sync your private projects.");
+      }
       return;
     }
     await syncMyProjects();
@@ -747,6 +803,7 @@
       const isTarget = tab.dataset.tab === targetTabId;
       tab.classList.toggle("active", isTarget);
       tab.setAttribute("aria-selected", isTarget ? "true" : "false");
+      tab.tabIndex = isTarget ? 0 : -1;
     });
 
     viewPanels.forEach((panel) => {
@@ -765,10 +822,23 @@
     }
   }
 
-  navTabs.forEach((tab) => {
+  navTabs.forEach((tab, idx) => {
     tab.addEventListener("click", () => {
       const targetId = tab.dataset.tab;
       switchTab(targetId);
+    });
+    // WAI-ARIA tabs pattern: arrows/Home/End move between tabs.
+    tab.addEventListener("keydown", (e) => {
+      const tabs = Array.from(navTabs);
+      let next = null;
+      if (e.key === "ArrowRight" || e.key === "ArrowDown") next = tabs[(idx + 1) % tabs.length];
+      else if (e.key === "ArrowLeft" || e.key === "ArrowUp") next = tabs[(idx - 1 + tabs.length) % tabs.length];
+      else if (e.key === "Home") next = tabs[0];
+      else if (e.key === "End") next = tabs[tabs.length - 1];
+      if (!next) return;
+      e.preventDefault();
+      switchTab(next.dataset.tab);
+      next.focus();
     });
   });
 
@@ -891,7 +961,8 @@
       const list = await res.json();
       if (historyEl) historyEl.innerHTML = "";
       if (Array.isArray(list)) {
-        list.forEach((p) => upsertProjectInSidebar(p));
+        // API returns newest first and upsert prepends, so insert oldest first.
+        [...list].reverse().forEach((p) => upsertProjectInSidebar(p));
       }
     } catch (err) {
       console.warn("Could not sync private projects:", err);
@@ -1058,11 +1129,8 @@
     subsystemBtns.forEach((btn) => {
       const match = (btn.dataset.subsystem || "").toLowerCase() === currentSubsystemFilter;
       btn.classList.toggle("active", match);
+      btn.setAttribute("aria-pressed", match ? "true" : "false");
     });
-
-    if (activeSubsystemBadge) {
-      activeSubsystemBadge.textContent = `[ACTIVE SUBSYSTEM: ${currentSubsystemFilter.toUpperCase()}]`;
-    }
 
     if (!stepsList) return;
 
@@ -1084,10 +1152,17 @@
       existingEmpty.remove();
     }
 
+    if (activeSubsystemBadge) {
+      activeSubsystemBadge.textContent =
+        currentSubsystemFilter === "all"
+          ? `ALL ${cards.length} STEPS`
+          : `${visibleCount} OF ${cards.length} STEPS`;
+    }
+
     if (visibleCount === 0 && cards.length > 0) {
       const emptyLi = document.createElement("li");
       emptyLi.className = "step-card step-empty-subsystem";
-      emptyLi.innerHTML = `<article class="step-article"><p class="step-instruction">No manufacturing operations found for [${escapeHtml(currentSubsystemFilter.toUpperCase())}] subsystem.</p></article>`;
+      emptyLi.innerHTML = `<article class="step-article"><p class="step-instruction">No ${escapeHtml(formatLabel(currentSubsystemFilter).toLowerCase())} steps in this plan. Choose another filter or All.</p></article>`;
       stepsList.appendChild(emptyLi);
     }
   }
@@ -1101,6 +1176,10 @@
   /* ==========================================================================
      8. STEP & BOM RENDERING (PURE SEMANTIC HTML)
      ========================================================================== */
+  function stepToggleLabel(isDone) {
+    return isDone ? "\u2713 Done" : "Mark done";
+  }
+
   function renderGeneratedSteps(steps) {
     if (!stepsList) return;
     cachedSteps = steps || [];
@@ -1127,18 +1206,19 @@
         currentProjectId &&
         Number.isInteger(Number(stepId)) &&
         Array.isArray(currentProject?.members) &&
-        currentProject.members.length > 0;
+        currentProject.members.length > 1;
       const assignControlHtml = hasTeamDropdown
         ? `<select class="step-card-assign-select" data-step-id="${escapeHtml(String(stepId))}" aria-label="Assign step owner">${buildMemberSelectOptionsHtml(step.assigned_to_user_id)}</select>`
         : "";
 
       const footerStatusHtml = `
         <footer class="step-status-footer">
-          <button type="button" class="btn-toggle-step" data-step-id="${escapeHtml(String(stepId))}" data-completed="${isCompleted ? "true" : "false"}">
-            ${isCompleted ? "[✓ COMPLETED]" : "[MARK OPERATION COMPLETE]"}
+          <button type="button" class="btn-toggle-step" data-step-id="${escapeHtml(String(stepId))}" data-completed="${isCompleted ? "true" : "false"}" aria-pressed="${isCompleted ? "true" : "false"}">
+            ${stepToggleLabel(isCompleted)}
           </button>
-          <span class="step-assignee-pill">Owner: ${escapeHtml(ownerName)}</span>
-          ${assignControlHtml}
+          ${hasTeamDropdown
+            ? `<span class="step-owner-field"><span class="step-assignee-label" aria-hidden="true">Owner</span>${assignControlHtml}</span>`
+            : `<span class="step-assignee-pill">Owner: ${escapeHtml(ownerName)}</span>`}
           <button type="button" class="btn-jump-step" data-step-order="${escapeHtml(String(step.step_order || idx + 1))}">
             Build This Step &rarr;
           </button>
@@ -1172,6 +1252,16 @@
     const items = bomItems || [];
     bomTableBody.innerHTML = "";
 
+    if (items.length === 0) {
+      bomTableBody.innerHTML = `<tr class="bom-empty-row"><td colspan="4" class="table-empty-cell">${
+        currentProject
+          ? "This plan has no parts listed. Ask Wally to draft a bill of materials."
+          : "No parts yet. Your bill of materials appears here once Wally generates a plan."
+      }</td></tr>`;
+      if (bomCountBadge) bomCountBadge.textContent = currentProject ? "0 ITEMS" : "NO PLAN YET";
+      return;
+    }
+
     items.forEach((item) => {
       const tr = document.createElement("tr");
       const isInStock = item.source_status === "in_stock_on_campus";
@@ -1187,9 +1277,9 @@
         // Older rows have a part number but no saved status; treat those as found.
         const dkStatus = item.digikey_status || (item.digikey_part_number ? "found" : null);
         const dkBits = [];
-
         if (dkStatus === "found") {
           dkBits.push(`<p class="bom-dk-status bom-dk-status--found">&#10003; Available on DigiKey</p>`);
+          dkBits.push(`<small class="bom-match-note">Closest DigiKey match &mdash; check it&rsquo;s the right part before ordering.</small>`);
           const facts = [];
           if (item.digikey_part_number) facts.push(`Part #${item.digikey_part_number}`);
           if (item.unit_price_usd != null) facts.push(`$${Number(item.unit_price_usd).toFixed(2)} each`);
@@ -1228,11 +1318,10 @@
       }
 
       tr.innerHTML = `
-        <td><strong>${escapeHtml(item.part_name)}</strong></td>
-        <td><kbd>[${escapeHtml((item.subsystem || item.facility || "MECHANICAL").toUpperCase())}]</kbd></td>
-        <td><code>${escapeHtml(String(item.quantity_needed || 1))} pcs</code></td>
-        <td>${statusTag}</td>
-        <td>${sourcingHtml}</td>
+        <td data-label="Part"><strong>${escapeHtml(item.part_name)}</strong></td>
+        <td data-label="Qty"><code>${escapeHtml(String(item.quantity_needed || 1))} pcs</code></td>
+        <td data-label="Status">${statusTag}</td>
+        <td data-label="Where to get it">${sourcingHtml}</td>
       `;
 
       bomTableBody.appendChild(tr);
@@ -1299,9 +1388,14 @@
   function showDiscoveryError(errorCode, errorDetail) {
     if (!discoveryAlertBox || !discoveryAlertMessage) return;
     if (discoveryAlertTitle) {
-      discoveryAlertTitle.textContent = `PLAN GENERATION FAILED • [${errorCode}]`;
+      discoveryAlertTitle.textContent = "Couldn't build your plan";
     }
-    discoveryAlertMessage.textContent = `${errorCode}: ${errorDetail}`;
+    discoveryAlertMessage.textContent = friendlyErrorText(errorCode).replace("your text is still in the box", "your answers are saved");
+    const detail = document.createElement("code");
+    detail.className = "alert-detail";
+    detail.textContent = `${errorCode}: ${errorDetail}`;
+    discoveryAlertMessage.appendChild(document.createElement("br"));
+    discoveryAlertMessage.appendChild(detail);
     discoveryAlertBox.removeAttribute("hidden");
   }
 
@@ -1311,39 +1405,66 @@
     }
   }
 
+  /* Stage tracker: Describe -> Questions -> Plan -> Build. Plan/Build are
+     clickable once a plan with steps exists; earlier stages are status only. */
+  const STAGE_ORDER = ["welcome", "discovery", "plan", "build"];
+  function updateStageTracker(stage, hasSteps) {
+    if (!workspaceModeNav) return;
+    const currentIdx = STAGE_ORDER.indexOf(stage);
+    workspaceModeNav.querySelectorAll(".stage-item").forEach((item) => {
+      const idx = STAGE_ORDER.indexOf(item.dataset.stage);
+      const isCurrent = idx === currentIdx;
+      // Plan counts as done while building; Build is never "done" until all steps are.
+      const isDone = idx < currentIdx || (hasSteps && item.dataset.stage === "plan" && stage === "build");
+      item.classList.toggle("is-current", isCurrent);
+      item.classList.toggle("is-done", isDone && !isCurrent);
+      const pill = item.querySelector(".stage-pill");
+      if (pill) {
+        if (isCurrent) pill.setAttribute("aria-current", "step");
+        else pill.removeAttribute("aria-current");
+      }
+      const num = item.querySelector(".stage-num");
+      if (num) num.textContent = isDone && !isCurrent ? "\u2713" : String(idx + 1);
+    });
+    if (btnModePlan) btnModePlan.disabled = !hasSteps;
+    if (btnModeBuild) btnModeBuild.disabled = !hasSteps;
+  }
+
+  updateStageTracker("welcome", false);
+
   function setWorkspaceStage(stage) {
     workspaceStage = stage;
     const hasSteps = Array.isArray(cachedSteps) && cachedSteps.length > 0;
 
     toggleElementVisible(welcomeHero, stage === "welcome");
-    toggleElementVisible(workspaceModeNav, (stage === "plan" || stage === "build") && hasSteps);
+    updateStageTracker(stage, hasSteps);
+    // Small screens: one sticky primary action above the chat bar per stage.
+    toggleElementVisible(
+      mobileBuildCtaRow,
+      (stage === "plan" && hasSteps) || stage === "discovery" || (stage === "build" && hasSteps)
+    );
+    toggleElementVisible(btnMobileStartBuild, stage === "plan");
+    toggleElementVisible(btnMobileGeneratePlan, stage === "discovery");
+    syncMobileCompleteNext();
     toggleElementVisible(discoveryStage, stage === "discovery");
     toggleElementVisible(planOverviewSection, stage === "plan");
     toggleElementVisible(manufacturingFlowSection, stage === "plan");
     toggleElementVisible(buildModeSection, stage === "build");
 
     if (stage === "plan") {
-      btnModePlan?.classList.add("active");
-      btnModePlan?.setAttribute("aria-pressed", "true");
-      btnModeBuild?.classList.remove("active");
-      btnModeBuild?.setAttribute("aria-pressed", "false");
       if (chatStatusBadge) chatStatusBadge.textContent = "[STATUS: READY]";
       if (chatInput) {
-        chatInput.placeholder = "Ask anything about your build plan or compare alternatives...";
+        chatInput.placeholder = "Ask Wally about your plan...";
       }
       if (chatActionStatus) {
-        chatActionStatus.textContent = "Plan overview ready • Switch to Step-by-Step Build or ask a question.";
+        chatActionStatus.textContent = "Review your plan, then start building — or ask Wally a question.";
       }
     } else if (stage === "build") {
-      btnModeBuild?.classList.add("active");
-      btnModeBuild?.setAttribute("aria-pressed", "true");
-      btnModePlan?.classList.remove("active");
-      btnModePlan?.setAttribute("aria-pressed", "false");
       renderBuildModeStep();
     } else if (stage === "discovery") {
       if (chatStatusBadge) chatStatusBadge.textContent = "[STAGE: DISCOVERY]";
       if (chatInput) {
-        chatInput.placeholder = "Add extra details or constraints, then click Generate Full Plan...";
+        chatInput.placeholder = "Add details or constraints...";
       }
       if (chatActionStatus) {
         chatActionStatus.textContent = "Answer the clarifying questions above, or add notes here.";
@@ -1351,10 +1472,10 @@
     } else {
       if (chatStatusBadge) chatStatusBadge.textContent = "[STATUS: READY]";
       if (chatInput) {
-        chatInput.placeholder = "Ask anything about your build, or describe a new project...";
+        chatInput.placeholder = "Describe a project or ask Wally...";
       }
       if (chatActionStatus) {
-        chatActionStatus.textContent = "Chat ready • Describe your build or ask a question.";
+        chatActionStatus.textContent = "Describe what you want to build, or ask Wally a question.";
       }
     }
     renderMotivationProgress();
@@ -1502,26 +1623,6 @@
     }
 
     const steps = Array.isArray(cachedSteps) ? cachedSteps : [];
-    const doneCount = steps.filter((s) => Boolean(s.is_completed)).length;
-    if (planCompletionBadge) {
-      planCompletionBadge.textContent = `${doneCount} / ${steps.length} STEPS DONE`;
-    }
-
-    if (planSubsystemPills) {
-      const counts = {};
-      steps.forEach((s) => {
-        const key = String(s.subsystem || "assembly").toUpperCase();
-        counts[key] = (counts[key] || 0) + 1;
-      });
-      planSubsystemPills.innerHTML = "";
-      Object.entries(counts).forEach(([name, count]) => {
-        const li = document.createElement("li");
-        li.className = "plan-subsystem-pill";
-        li.textContent = `${name}: ${count}`;
-        planSubsystemPills.appendChild(li);
-      });
-    }
-
     const bomItems = Array.isArray(project.bom_items) ? project.bom_items : [];
     const campusCount = bomItems.filter((b) => b.source_status === "in_stock_on_campus").length;
     const externalCount = bomItems.length - campusCount;
@@ -1532,19 +1633,16 @@
           : "BOM: No physical parts listed yet.";
     }
 
-    if (btnStartBuildMode) {
-      if (steps.length === 0) {
-        btnStartBuildMode.disabled = true;
-        btnStartBuildMode.textContent = "Start Step-by-Step Build →";
-      } else {
-        btnStartBuildMode.disabled = false;
-        const clamped = Math.max(1, Math.min(currentStepOrder || 1, steps.length));
-        btnStartBuildMode.textContent =
-          clamped > 1
-            ? `Resume Step ${clamped} of ${steps.length} →`
-            : "Start Step-by-Step Build →";
-      }
-    }
+    const startLabel = (() => {
+      if (steps.length === 0) return "Start Step-by-Step Build →";
+      const clamped = Math.max(1, Math.min(currentStepOrder || 1, steps.length));
+      return clamped > 1 ? `Resume Step ${clamped} of ${steps.length} →` : "Start Step-by-Step Build →";
+    })();
+    [btnStartBuildMode, btnMobileStartBuild].forEach((btn) => {
+      if (!btn) return;
+      btn.disabled = steps.length === 0;
+      btn.textContent = startLabel;
+    });
 
     renderBlockDiagram(project);
     renderExternalGuides(project.external_guides || []);
@@ -1762,7 +1860,8 @@
     const activeStudentId = Number(currentUser?.id || currentActiveStudentId || 0);
 
     if (buildStepScopeNav) {
-      if (allSteps.length > 0 && currentProjectId) {
+      const teamSize = Array.isArray(currentProject?.members) ? currentProject.members.length : 0;
+      if (allSteps.length > 0 && currentProjectId && teamSize > 1) {
         buildStepScopeNav.removeAttribute("hidden");
       } else {
         buildStepScopeNav.setAttribute("hidden", "");
@@ -1792,6 +1891,7 @@
           "No steps assigned to you yet. Switch to All Team Steps or assign steps in the Team panel.";
       }
       renderMotivationProgress();
+      syncMobileCompleteNext();
       return;
     }
 
@@ -1832,11 +1932,13 @@
         : step.assigned_to_name
       : "Unassigned";
     const members = Array.isArray(currentProject?.members) ? currentProject.members : [];
+    // Assignment only matters for teams (2+ members); solo builds hide the row.
+    const canAssign = currentProjectId && Number.isInteger(Number(step.id)) && members.length > 1;
     if (activeStepAssignee) {
-      activeStepAssignee.textContent = `Owner: ${assigneeLabel}`;
+      activeStepAssignee.textContent = canAssign ? "Owner" : `Owner: ${assigneeLabel}`;
     }
     if (activeStepAssignSelect) {
-      if (currentProjectId && Number.isInteger(Number(step.id)) && members.length > 0) {
+      if (canAssign) {
         activeStepAssignSelect.innerHTML = buildMemberSelectOptionsHtml(step.assigned_to_user_id);
         activeStepAssignSelect.dataset.stepId = String(step.id);
         activeStepAssignSelect.removeAttribute("hidden");
@@ -1845,7 +1947,7 @@
       }
     }
     if (activeStepAssignmentRow) {
-      if (currentProjectId && members.length > 0) {
+      if (currentProjectId && members.length > 1) {
         activeStepAssignmentRow.removeAttribute("hidden");
       } else {
         activeStepAssignmentRow.setAttribute("hidden", "");
@@ -1865,18 +1967,19 @@
     }
 
     const safetyNote = (step.safety_notes || "").trim();
+    const facilityCheck = FACILITY_SAFETY_CHECKS[String(step.facility || "").toLowerCase()] || "";
     if (activeStepSafety && activeStepSafetyText) {
-      if (safetyNote) {
-        activeStepSafetyText.textContent = safetyNote;
-        activeStepSafety.removeAttribute("hidden");
-      } else if (step.requires_steward_signoff) {
-        activeStepSafetyText.textContent =
-          "Verify machine guards, speed/feed setup, and required PPE with shop staff before operating equipment.";
-        activeStepSafety.removeAttribute("hidden");
-      } else {
-        activeStepSafetyText.textContent = "";
-        activeStepSafety.setAttribute("hidden", "");
+      let stepNote = safetyNote;
+      if (!stepNote && step.requires_steward_signoff) {
+        stepNote = "Verify machine guards, speed/feed setup, and required PPE with shop staff before operating equipment.";
       }
+      activeStepSafetyText.textContent = stepNote;
+      activeStepSafetyText.hidden = !stepNote;
+      if (activeStepFacilityText) {
+        activeStepFacilityText.textContent = facilityCheck;
+        activeStepFacilityText.hidden = !facilityCheck;
+      }
+      activeStepSafety.hidden = !(stepNote || facilityCheck);
     }
 
     const allDone = allSteps.length > 0 && allSteps.every((s) => Boolean(s.is_completed));
@@ -1893,23 +1996,31 @@
     }
     if (btnCompleteNextStep) {
       const isLast = currentStepOrder >= steps.length;
+      const nextTitle = !isLast ? String(steps[currentStepOrder]?.title || "") : "";
+      const shortNext = nextTitle.length > 30 ? `${nextTitle.slice(0, 29).trimEnd()}…` : nextTitle;
       btnCompleteNextStep.textContent = isLast
         ? isDone
           ? "Completed ✓"
           : "Complete Final Step ✓"
-        : "Complete & Next Step →";
+        : isDone
+          ? `Next: ${shortNext || "Next Step"} →`
+          : `Done · Next: ${shortNext || "Next Step"} →`;
+      btnCompleteNextStep.title = nextTitle ? `Mark this step done and go to: ${nextTitle}` : "";
+      // Once everything is built, the completion banner's actions take over.
+      btnCompleteNextStep.hidden = isLast && isDone && allDone;
     }
 
     if (chatStatusBadge) {
       chatStatusBadge.textContent = `[SCOPED TO STEP ${stepNum}]`;
     }
     if (chatInput) {
-      chatInput.placeholder = `Ask Wally about Step ${stepNum}: ${step.title}...`;
+      chatInput.placeholder = `Ask about Step ${stepNum}: ${step.title}`;
     }
     if (chatActionStatus) {
-      chatActionStatus.textContent = `Build Mode • Asking questions scopes Gemini to Step ${stepNum} of ${allSteps.length}.`;
+      chatActionStatus.textContent = `Questions you ask now are about Step ${stepNum} of ${allSteps.length}.`;
     }
     renderMotivationProgress();
+    syncMobileCompleteNext();
   }
 
   async function startDiscoveryForIdea(idea) {
@@ -1956,28 +2067,40 @@
       const data = await res.json();
       if (chatInput) chatInput.value = "";
 
-      currentProject = data.project;
-      currentProjectId = data.project.id;
+      // New ideas come back as an unsaved draft; the project is only saved
+      // once its plan is generated (POST /api/projects/generate-plan).
+      const draft = data.draft || {};
+      currentProject = data.project || {
+        id: null,
+        title: draft.title || "Hardware Prototype",
+        description: draft.description || idea,
+        plan_summary: draft.plan_summary || data.vision_summary || "",
+        steps: [],
+        bom_items: [],
+        members: [],
+      };
+      currentProjectId = data.project ? data.project.id : null;
       currentStepOrder = 1;
       cachedSteps = [];
       discoveryChatAnswers = [];
       chatHistory = [];
       resetChatBranchesUI();
 
-      if (topbarProjectTitle) topbarProjectTitle.textContent = data.project.title;
-      upsertProjectInSidebar(data.project);
+      if (topbarProjectTitle) topbarProjectTitle.textContent = currentProject.title;
+      if (data.project) upsertProjectInSidebar(data.project);
 
       if (discoveryProjectTitle) {
-        discoveryProjectTitle.textContent = data.project.title || "Refine Your Project Vision";
+        discoveryProjectTitle.textContent = currentProject.title || "Refine Your Project Vision";
       }
       if (discoveryVisionSummary) {
-        discoveryVisionSummary.textContent = data.vision_summary || data.project.plan_summary || idea;
+        discoveryVisionSummary.textContent = data.vision_summary || currentProject.plan_summary || idea;
       }
       renderDiscoveryQuestions(data.questions || []);
       if (discoveryExtraNotes) discoveryExtraNotes.value = "";
       hideDiscoveryError();
 
       setWorkspaceStage("discovery");
+      renderTeamPanel(data.project || null);
 
       if (chatThreadList) {
         appendChatMessage("user", idea);
@@ -1985,8 +2108,8 @@
         appendChatMessage(
           "model",
           qCount > 0
-            ? `I've put together ${qCount} clarifying question${qCount === 1 ? "" : "s"} above for "${data.project.title}". Answer each one (or press "I don't know"), then click "Generate Full Plan".`
-            : `Your description of "${data.project.title}" already covers what I need. Add anything else above or in chat, then click "Generate Full Plan".`
+            ? `I've put together ${qCount} clarifying question${qCount === 1 ? "" : "s"} above for "${currentProject.title}". Answer each one (or press "I don't know"), then click "Generate Full Plan".`
+            : `Your description of "${currentProject.title}" already covers what I need. Add anything else above or in chat, then click "Generate Full Plan".`
         );
       }
       discoveryStage?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -2001,7 +2124,7 @@
   }
 
   async function generateFullPlanFromDiscovery() {
-    if (!currentProjectId) return;
+    if (!currentProject) return;
     hideDiscoveryError();
     if (!validateDiscoveryAnswers()) return;
 
@@ -2016,17 +2139,32 @@
     if (chatStatusBadge) chatStatusBadge.textContent = "[STATUS: GENERATING PLAN...]";
 
     try {
-      const res = await fetch(`/api/projects/${currentProjectId}/generate-steps`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Accept: "application/json",
-        },
-        credentials: "same-origin",
-        body: JSON.stringify({
-          discovery_answers: discoveryAnswers,
-        }),
-      });
+      // Drafts are saved only now, together with their plan; saved projects
+      // (re-run discovery) regenerate in place.
+      let res;
+      if (currentProjectId) {
+        res = await fetch(`/api/projects/${currentProjectId}/generate-steps`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Accept: "application/json" },
+          credentials: "same-origin",
+          body: JSON.stringify({ discovery_answers: discoveryAnswers }),
+        });
+      } else {
+        const studentId = await ensureStudentUser();
+        if (!studentId) return;
+        res = await fetch("/api/projects/generate-plan", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Accept: "application/json" },
+          credentials: "same-origin",
+          body: JSON.stringify({
+            title: currentProject.title,
+            idea: currentProject.description,
+            vision_summary: currentProject.plan_summary || null,
+            discovery_answers: discoveryAnswers,
+            student_id: studentId,
+          }),
+        });
+      }
 
       if (!res.ok) {
         const errPayload = await res.json().catch(() => ({}));
@@ -2074,6 +2212,14 @@
   btnModePlan?.addEventListener("click", () => setWorkspaceStage("plan"));
   btnModeBuild?.addEventListener("click", () => setWorkspaceStage("build"));
   btnStartBuildMode?.addEventListener("click", () => setWorkspaceStage("build"));
+  btnMobileStartBuild?.addEventListener("click", () => setWorkspaceStage("build"));
+  btnMobileCompleteNext?.addEventListener("click", () => {
+    if (btnCompleteNextStep && !btnCompleteNextStep.disabled) btnCompleteNextStep.click();
+  });
+  btnMobileGeneratePlan?.addEventListener("click", () => {
+    // Same path as the in-form button (validation, loader, honest errors).
+    if (btnGenerateFullPlan && !btnGenerateFullPlan.disabled) btnGenerateFullPlan.click();
+  });
   btnBackToPlan?.addEventListener("click", () => setWorkspaceStage("plan"));
   btnOpenBomDrawer?.addEventListener("click", () => switchTab("tab-copilot"));
 
@@ -2092,47 +2238,91 @@
     chatInput.scrollIntoView({ behavior: "smooth", block: "nearest" });
   });
 
+  /* --------------------------------------------------------------------------
+     Toast: short confirmation with an optional action (e.g. Undo).
+     -------------------------------------------------------------------------- */
+  const appToast = document.getElementById("app-toast");
+  const appToastText = document.getElementById("app-toast-text");
+  const btnToastAction = document.getElementById("btn-toast-action");
+  let toastTimer = null;
+  let toastActionHandler = null;
+
+  function hideToast() {
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = null;
+    toastActionHandler = null;
+    appToast?.setAttribute("hidden", "");
+  }
+
+  function showToast(message, { actionLabel = "", onAction = null, isError = false, durationMs = 6000 } = {}) {
+    if (!appToast || !appToastText) return;
+    if (toastTimer) clearTimeout(toastTimer);
+    appToastText.textContent = message;
+    appToast.classList.toggle("is-error", isError);
+    toastActionHandler = onAction;
+    if (btnToastAction) {
+      btnToastAction.textContent = actionLabel;
+      btnToastAction.hidden = !(actionLabel && onAction);
+    }
+    appToast.removeAttribute("hidden");
+    toastTimer = setTimeout(hideToast, durationMs);
+  }
+
+  btnToastAction?.addEventListener("click", async () => {
+    const handler = toastActionHandler;
+    hideToast();
+    if (handler) await handler();
+  });
+
+  /* Persist a step's completion (server for saved projects, locally for
+     samples) and sync every view of it. Returns false on failure. */
+  async function setStepCompleted(step, isCompleted) {
+    if (currentProjectId && Number.isInteger(Number(step.id))) {
+      const studentId = await ensureStudentUser();
+      if (!studentId) return false;
+      try {
+        const response = await fetch(`/api/steps/${step.id}/toggle-complete`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "same-origin",
+          body: JSON.stringify({ student_id: studentId, is_completed: isCompleted }),
+        });
+        if (!response.ok) {
+          const errPayload = await response.json().catch(() => ({}));
+          showToast(`Couldn't update the step: ${errPayload.detail || response.statusText}. Try again.`, { isError: true });
+          return false;
+        }
+        const updated = await response.json();
+        step.is_completed = Boolean(updated.is_completed);
+      } catch (err) {
+        showToast("Couldn't reach the server to update the step. Check your connection and try again.", { isError: true });
+        return false;
+      }
+    } else {
+      step.is_completed = isCompleted;
+    }
+
+    const listBtn = stepsList?.querySelector(`.btn-toggle-step[data-step-id="${step.id}"]`);
+    if (listBtn) {
+      listBtn.dataset.completed = step.is_completed ? "true" : "false";
+      listBtn.textContent = stepToggleLabel(step.is_completed);
+      listBtn.setAttribute("aria-pressed", step.is_completed ? "true" : "false");
+    }
+    renderPlanOverview(currentProject);
+    renderMotivationProgress();
+    return true;
+  }
+
   btnCompleteNextStep?.addEventListener("click", async () => {
     const steps = getFilteredBuildSteps();
-    const step = steps[currentStepOrder - 1];
+    const fromOrder = currentStepOrder;
+    const step = steps[fromOrder - 1];
     if (!step) return;
 
-    if (!step.is_completed) {
-      if (currentProjectId && Number.isInteger(Number(step.id))) {
-        const studentId = await ensureStudentUser();
-        if (!studentId) return;
-        try {
-          const response = await fetch(`/api/steps/${step.id}/toggle-complete`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            credentials: "same-origin",
-            body: JSON.stringify({
-              student_id: studentId,
-              is_completed: true,
-            }),
-          });
-          if (!response.ok) {
-            const errPayload = await response.json().catch(() => ({}));
-            alert(errPayload.detail || "Could not mark step complete.");
-            return;
-          }
-          const updated = await response.json();
-          step.is_completed = Boolean(updated.is_completed);
-        } catch (err) {
-          alert("Could not mark step complete: " + err.message);
-          return;
-        }
-      } else {
-        step.is_completed = true;
-      }
-
-      const listBtn = stepsList?.querySelector(`.btn-toggle-step[data-step-id="${step.id}"]`);
-      if (listBtn) {
-        listBtn.dataset.completed = step.is_completed ? "true" : "false";
-        listBtn.textContent = step.is_completed ? "[✓ COMPLETED]" : "[MARK OPERATION COMPLETE]";
-      }
-      renderPlanOverview(currentProject);
-      renderMotivationProgress();
+    const wasCompleted = Boolean(step.is_completed);
+    if (!wasCompleted) {
+      const ok = await setStepCompleted(step, true);
+      if (!ok) return;
     }
 
     if (currentStepOrder < steps.length) {
@@ -2143,6 +2333,65 @@
     } else {
       renderBuildModeStep();
     }
+
+    if (!wasCompleted) {
+      const opLabel = `OP ${String(step.step_order || fromOrder).padStart(2, "0")}`;
+      showToast(`${opLabel} marked done.`, {
+        actionLabel: "Undo",
+        onAction: async () => {
+          const ok = await setStepCompleted(step, false);
+          if (!ok) return;
+          currentStepOrder = fromOrder;
+          renderBuildModeStep();
+          await persistCurrentStepOrder(step.step_order || fromOrder);
+          showToast(`${opLabel} reopened.`, { durationMs: 3000 });
+        },
+      });
+    }
+  });
+
+  /* End-of-build actions */
+  document.getElementById("btn-final-checks")?.addEventListener("click", () => {
+    if (!chatInput) return;
+    chatInput.value =
+      "Every step is done. What final assembly, fit, and functional tests should I run before calling this finished?";
+    chatInput.dispatchEvent(new Event("input", { bubbles: true }));
+    chatInput.focus();
+    if (chatActionStatus) chatActionStatus.textContent = "Edit if you like, then press Enter to ask Wally.";
+  });
+
+  document.getElementById("btn-complete-back-to-plan")?.addEventListener("click", () => setWorkspaceStage("plan"));
+
+  document.getElementById("btn-export-build-log")?.addEventListener("click", () => {
+    const steps = Array.isArray(cachedSteps) ? cachedSteps : [];
+    const title = currentProject?.title || "Hardware Project";
+    const lines = [
+      `${title} — Build Log`,
+      `Exported ${new Date().toLocaleString()}`,
+      "",
+      ...steps.map((s, i) => {
+        const num = String(s.step_order || i + 1).padStart(2, "0");
+        const status = s.is_completed ? "[x]" : "[ ]";
+        const owner = s.assigned_to_name ? ` (owner: ${s.assigned_to_name})` : "";
+        const where = s.facility ? ` @ ${formatLabel(s.facility)}` : "";
+        return `${status} OP ${num} — ${s.title || ""}${where}${owner}\n    ${s.instructions || ""}`;
+      }),
+    ];
+    const bom = Array.isArray(currentProject?.bom_items) ? currentProject.bom_items : [];
+    if (bom.length > 0) {
+      lines.push("", "Bill of Materials:");
+      bom.forEach((b) => lines.push(`- ${b.part_name} × ${b.quantity_needed || 1}`));
+    }
+    const blob = new Blob([lines.join("\n")], { type: "text/plain" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${title.replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "").toLowerCase() || "build"}-log.txt`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    showToast("Build log downloaded.", { durationMs: 3000 });
   });
 
   /* ==========================================================================
@@ -2234,8 +2483,8 @@
         chatThreadList.innerHTML = "";
         if (msgs.length === 0) {
           const branchMsg = activeThread.parent_thread_id
-            ? `Forked branch "${activeThread.label}" is ready.${activeThread.subsystem_focus ? ` Focused on ${String(activeThread.subsystem_focus).toUpperCase()}.` : ""} Ask your follow-up question below.`
-            : `Loaded workspace thread for "${currentProject?.title || "your project"}". Ask any question below or fork a branch to explore a specific discipline.`;
+            ? `Branch "${activeThread.label}" is ready.${activeThread.subsystem_focus ? ` Focused on ${String(activeThread.subsystem_focus).toUpperCase()}.` : ""} Ask your follow-up question below.`
+            : `Loaded workspace thread for "${currentProject?.title || "your project"}". Ask a question below, or branch the chat to explore one subsystem separately.`;
           appendChatMessage("model", branchMsg, { skipScroll: true });
         } else {
           let insertedDivider = false;
@@ -2348,7 +2597,7 @@
     btn.className = "btn-fork-message";
     btn.dataset.messageId = String(messageId);
     btn.title = "Fork conversation from this message";
-    btn.textContent = "⌥ Fork from here";
+    btn.textContent = "⌥ Branch from here";
     meta.appendChild(btn);
   }
 
@@ -2547,8 +2796,8 @@
       const uid = Number(m.user_id);
       const selected =
         selectedUserId != null && Number(selectedUserId) === uid ? " selected" : "";
-      const subTag = m.subsystem_focus ? ` (${escapeHtml(formatLabel(m.subsystem_focus))})` : "";
-      const name = m.user_name || m.user_email || `User #${uid}`;
+      const subTag = m.assigned_subsystem ? ` (${escapeHtml(formatLabel(m.assigned_subsystem))})` : "";
+      const name = m.name || m.email || `User #${uid}`;
       options.push(
         `<option value="${escapeHtml(String(uid))}"${selected}>${escapeHtml(name)}${subTag}</option>`
       );
@@ -2578,10 +2827,18 @@
     if (teamInviteEmail) teamInviteEmail.disabled = !hasProject;
     if (teamInviteSubsystem) teamInviteSubsystem.disabled = !hasProject;
     if (btnInviteMember) btnInviteMember.disabled = !hasProject;
+    // The owner/teammates of a saved project can invite by email.
+    if (teamInviteForm) teamInviteForm.hidden = !hasProject;
 
     if (!teamMembersList) return;
     if (!hasProject || members.length === 0) {
-      teamMembersList.innerHTML = `<li class="team-empty-item">Open or generate a saved project to invite teammates, or paste a join code below.</li>`;
+      const emptyMsg = workspaceStage === "discovery" && !hasProject
+        ? "Generate your plan first; then you can invite teammates and assign subsystem leads."
+        : currentProject && !hasProject
+        ? "Sample plans can't be shared. Describe your own project to invite teammates, or paste a join code below."
+        : "Describe your own project to invite teammates and assign subsystem leads, or paste a join code below.";
+      teamMembersList.innerHTML = `<li class="team-empty-item">${emptyMsg}</li>`;
+      if (teamCountBadge && !hasProject) teamCountBadge.textContent = "SOLO BUILD";
       return;
     }
 
@@ -2599,7 +2856,7 @@
         const uid = Number(m.user_id);
         const isOwner = m.role === "owner";
         const isSelf = activeStudentId > 0 && uid === activeStudentId;
-        const focusVal = String(m.subsystem_focus || "").toLowerCase();
+        const focusVal = String(m.assigned_subsystem || "").toLowerCase();
         const optsHtml = subsystemOptions
           .map(
             (opt) =>
@@ -2607,23 +2864,25 @@
           )
           .join("");
         const removeBtn = !isOwner
-          ? `<button type="button" class="btn-remove-member" data-user-id="${escapeHtml(String(uid))}" aria-label="Remove ${escapeHtml(m.user_name || "teammate")}">&times;</button>`
+          ? `<button type="button" class="btn-remove-member" data-user-id="${escapeHtml(String(uid))}" aria-label="Remove ${escapeHtml(m.name || "teammate")} from team">Remove</button>`
           : "";
 
         return `
           <li class="team-member-item" data-user-id="${escapeHtml(String(uid))}">
-            <span class="team-member-info">
-              <strong>${escapeHtml(m.user_name || m.user_email || "Teammate")}</strong>
-              ${isOwner ? '<kbd class="team-role-badge">OWNER</kbd>' : ""}
-              ${isSelf ? '<kbd class="team-you-badge">YOU</kbd>' : ""}
-              <small>${escapeHtml(m.user_email || "")}</small>
-            </span>
-            <span class="team-member-actions">
-              <select class="team-member-subsystem-select" data-user-id="${escapeHtml(String(uid))}" aria-label="Subsystem lead for ${escapeHtml(m.user_name || "teammate")}">
-                ${optsHtml}
-              </select>
-              ${removeBtn}
-            </span>
+            <article class="team-member-card">
+              <span class="team-member-meta">
+                <strong>${escapeHtml(m.name || m.email || "Teammate")}</strong>
+                ${isOwner ? '<kbd class="team-role-badge">OWNER</kbd>' : ""}
+                ${isSelf ? '<kbd class="team-you-badge">YOU</kbd>' : ""}
+                <small>${escapeHtml(m.email || "")}</small>
+              </span>
+              <span class="team-member-controls">
+                <select class="team-member-subsystem-select team-subsystem-select" data-user-id="${escapeHtml(String(uid))}" aria-label="Role for ${escapeHtml(m.name || "teammate")}">
+                  ${optsHtml}
+                </select>
+                ${removeBtn}
+              </span>
+            </article>
           </li>
         `;
       })
@@ -2726,7 +2985,7 @@
           Accept: "application/json",
         },
         credentials: "same-origin",
-        body: JSON.stringify({ email, subsystem_focus: subsystem }),
+        body: JSON.stringify({ email, assigned_subsystem: subsystem || null }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
@@ -2767,7 +3026,7 @@
           Accept: "application/json",
         },
         credentials: "same-origin",
-        body: JSON.stringify({ invite_code: inviteCode, subsystem_focus: subsystem }),
+        body: JSON.stringify({ invite_code: inviteCode, assigned_subsystem: subsystem || null }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
@@ -2806,7 +3065,7 @@
           Accept: "application/json",
         },
         credentials: "same-origin",
-        body: JSON.stringify({ subsystem_focus: subsystem, auto_assign_steps: true }),
+        body: JSON.stringify({ assigned_subsystem: subsystem, auto_assign_steps: true }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
@@ -2833,6 +3092,9 @@
     const removeBtn = e.target.closest(".btn-remove-member");
     if (!removeBtn || !currentProjectId) return;
     const memberUserId = removeBtn.dataset.userId;
+    const memberName =
+      removeBtn.closest(".team-member-item")?.querySelector(".team-member-meta strong")?.textContent || "this teammate";
+    if (!window.confirm(`Remove ${memberName} from the team? Their assigned steps will become unassigned.`)) return;
 
     try {
       const res = await fetch(`/api/projects/${currentProjectId}/members/${memberUserId}`, {
@@ -3015,20 +3277,46 @@
   /* ==========================================================================
      11. CONVERSATIONAL REFINEMENT (CHAT)
      ========================================================================== */
+  /* Plain-language explanation for each failure code; the raw code and
+     detail are still shown underneath for honest debugging. */
+  function friendlyErrorText(errorCode) {
+    const code = String(errorCode || "").toUpperCase();
+    if (code === "GEMINI_NOT_CONFIGURED") {
+      return "Wally isn't connected to its AI service on this server right now. Your text is still in the box — try again later, or let the course staff know.";
+    }
+    if (code.includes("TIMEOUT") || code === "NETWORK_TIMEOUT") {
+      return "Couldn't reach Wally — the connection dropped or took too long. Check your internet and press Retry; your text is still in the box.";
+    }
+    if (code === "GEMINI_UPSTREAM_ERROR" || code.startsWith("HTTP_5")) {
+      return "Wally's AI service had a problem answering. This is usually temporary — press Retry in a moment.";
+    }
+    if (code === "PROJECT_INIT_FAILED") {
+      return "Couldn't save a new project for this conversation. Press Retry; if it keeps failing, refresh the page.";
+    }
+    return "Something went wrong talking to Wally. Press Retry; your text is still in the box.";
+  }
+
   function showChatError(errorCode, errorDetail) {
     if (!chatAlertBox || !chatAlertMessage) return;
 
     if (chatAlertTitle) {
-      chatAlertTitle.textContent = `QUERY FAILED • [${errorCode}]`;
+      chatAlertTitle.textContent = "Wally couldn't answer";
     }
-    chatAlertMessage.textContent = `${errorCode}: ${errorDetail}`;
+    chatAlertMessage.textContent = friendlyErrorText(errorCode);
+    const detail = document.createElement("code");
+    detail.className = "alert-detail";
+    detail.textContent = `${errorCode}: ${errorDetail}`;
+    chatAlertMessage.appendChild(document.createElement("br"));
+    chatAlertMessage.appendChild(detail);
     chatAlertBox.removeAttribute("hidden");
+    // Wait a frame so the chat section is un-hidden before scrolling to it.
+    requestAnimationFrame(() => chatAlertBox.scrollIntoView({ behavior: "smooth", block: "nearest" }));
 
     if (chatStatusBadge) {
       chatStatusBadge.textContent = "[STATUS: ERROR]";
     }
     if (chatActionStatus) {
-      chatActionStatus.textContent = `Query error: ${errorCode}. See diagnostic above.`;
+      chatActionStatus.textContent = "Wally couldn't answer — see the message above, then press Retry.";
     }
   }
 
@@ -3156,6 +3444,13 @@
         i + 1 < lines.length &&
         TABLE_SEPARATOR_RE.test(lines[i + 1].trim());
 
+      const headingMatch = !isTableStart && /^\s{0,3}#{1,6}\s+(.+?)\s*#*\s*$/.exec(lines[i]);
+      if (headingMatch) {
+        flushText();
+        parts.push(`<p class="chat-text chat-heading"><strong>${formatInline(escapeHtml(headingMatch[1]))}</strong></p>`);
+        continue;
+      }
+
       if (!isTableStart) {
         textBuffer.push(lines[i]);
         continue;
@@ -3188,7 +3483,7 @@
       li.dataset.messageId = String(messageId);
     }
 
-    const authorLabel = isUser ? "[STUDENT]" : "[ASSISTANT • GEMINI 2.0]";
+    const authorLabel = isUser ? "[YOU]" : "[WALLY]";
     const timeLabel = formatTime();
     const inheritedTagHtml = isInherited ? `<span class="chat-inherited-tag">[INHERITED]</span>` : "";
 
@@ -3319,8 +3614,8 @@
       chatThreadList.appendChild(chatLoaderItem);
       chatLoaderItem.scrollIntoView({ behavior: "smooth", block: "nearest" });
     }
-    if (chatStatusBadge) chatStatusBadge.textContent = "[STATUS: CONSULTING GEMINI...]";
-    if (chatActionStatus) chatActionStatus.textContent = "Gemini analyzing tooling parameters and physical constraints...";
+    if (chatStatusBadge) chatStatusBadge.textContent = "[STATUS: THINKING...]";
+    if (chatActionStatus) chatActionStatus.textContent = "Wally is thinking...";
 
     try {
       const useThreadApi = Boolean(activeThreadId);
@@ -3375,7 +3670,7 @@
       } else {
         const errPayload = await response.json().catch(() => ({}));
         const errCode = errPayload.error || `HTTP_${response.status}`;
-        const errMsg = errPayload.message || response.statusText || "Gemini chat query failed.";
+        const errMsg = errPayload.message || response.statusText || "Chat request failed.";
         showChatError(errCode, errMsg);
       }
     } catch (networkErr) {
@@ -3427,45 +3722,9 @@
     if (toggleBtn) {
       const stepId = toggleBtn.dataset.stepId;
       const isCurrentlyCompleted = toggleBtn.dataset.completed === "true";
-
-      if (currentProjectId && Number.isInteger(Number(stepId))) {
-        const studentId = await ensureStudentUser();
-        if (!studentId) return;
-
-        try {
-          const response = await fetch(`/api/steps/${stepId}/toggle-complete`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            credentials: "same-origin",
-            body: JSON.stringify({
-              student_id: studentId,
-              is_completed: !isCurrentlyCompleted,
-            }),
-          });
-
-          if (response.ok) {
-            const updated = await response.json();
-            toggleBtn.dataset.completed = updated.is_completed ? "true" : "false";
-            toggleBtn.textContent = updated.is_completed ? "[✓ COMPLETED]" : "[MARK OPERATION COMPLETE]";
-            const matching = (cachedSteps || []).find((s) => String(s.id) === String(stepId));
-            if (matching) matching.is_completed = Boolean(updated.is_completed);
-            renderPlanOverview(currentProject);
-            renderMotivationProgress();
-          } else {
-            const errPayload = await response.json().catch(() => ({}));
-            alert(errPayload.detail || "Could not update step completion.");
-          }
-        } catch (err) {
-          alert("Could not update step completion: " + err.message);
-        }
-      } else {
-        const nextDone = !isCurrentlyCompleted;
-        toggleBtn.dataset.completed = nextDone ? "true" : "false";
-        toggleBtn.textContent = nextDone ? "[✓ COMPLETED]" : "[MARK OPERATION COMPLETE]";
-        const matching = (cachedSteps || []).find((s) => String(s.id) === String(stepId));
-        if (matching) matching.is_completed = nextDone;
-        renderPlanOverview(currentProject);
-        renderMotivationProgress();
+      const matching = (cachedSteps || []).find((s) => String(s.id) === String(stepId));
+      if (matching) {
+        await setStepCompleted(matching, !isCurrentlyCompleted);
       }
       return;
     }
@@ -3584,7 +3843,8 @@
   btnUploadCsv?.addEventListener("click", async () => {
     const csvContent = (csvTextInput?.value || "").trim();
     if (!csvContent) {
-      alert("Please paste CSV records into the textarea first.");
+      if (csvUploadStatus) csvUploadStatus.textContent = "Paste CSV rows (with the header line) into the box first.";
+      csvTextInput?.focus();
       return;
     }
 
@@ -3601,22 +3861,23 @@
 
       if (res.ok) {
         const summary = await res.json();
-        const msg = `Synced ${summary.imported_count} inventory records. (Errors: ${summary.errors.length})`;
+        const errs = Array.isArray(summary.errors) ? summary.errors : [];
+        const msg =
+          errs.length > 0
+            ? `Imported ${summary.imported_count} records; ${errs.length} row(s) skipped: ${errs.slice(0, 3).join(" • ")}${errs.length > 3 ? " …" : ""}`
+            : `Imported ${summary.imported_count} inventory records.`;
         if (csvUploadStatus) csvUploadStatus.textContent = msg;
-        if (summary.errors && summary.errors.length > 0) {
-          alert(`CSV imported with notices:\n${summary.errors.join("\n")}`);
-        } else {
-          alert(msg);
-        }
         loadInventoryItems();
       } else {
         const err = await res.json().catch(() => ({}));
-        if (csvUploadStatus) csvUploadStatus.textContent = "CSV upload failed.";
-        alert(err.detail || "CSV upload failed.");
+        if (csvUploadStatus) {
+          csvUploadStatus.textContent = `CSV upload failed: ${err.detail || res.statusText}. Check the header row and try again.`;
+        }
       }
     } catch (err) {
-      if (csvUploadStatus) csvUploadStatus.textContent = "Network error during CSV upload.";
-      alert("Error uploading CSV: " + err.message);
+      if (csvUploadStatus) {
+        csvUploadStatus.textContent = "Couldn't reach the server to upload the CSV. Check your connection and try again.";
+      }
     }
   });
 
@@ -3630,7 +3891,7 @@
   const cadActionStatus = document.getElementById("cad-action-status");
 
   btnCheckCadStatus?.addEventListener("click", async () => {
-    if (cadActionStatus) cadActionStatus.textContent = "Checking CAD bridge status...";
+    if (cadActionStatus) cadActionStatus.textContent = "Checking the viewer connection...";
     try {
       const res = await fetch("/api/integrations/cad/status");
       if (res.ok) {
@@ -3639,10 +3900,10 @@
           cadTelemetryStatus.textContent = `[BRIDGE_STATUS: ${status.status.toUpperCase()} • VERSION: ${status.bridge_version.toUpperCase()} • FORMATS: ${status.supported_formats.join(",").toUpperCase()}]`;
         }
         if (cadPromptText) {
-          cadPromptText.textContent = `Connected to CAD Webhook: ${status.webhook_url}. Standby for model stream.`;
+          cadPromptText.textContent = "No 3D model loaded yet — the classmate CAD tool isn't connected.";
         }
         if (cadActionStatus) {
-          cadActionStatus.textContent = "CAD tool bridge active and connected.";
+          cadActionStatus.textContent = `Placeholder bridge is up (${status.status}). No CAD tool is connected yet.`;
         }
       }
     } catch (err) {
@@ -3651,7 +3912,7 @@
   });
 
   btnExportCadStub?.addEventListener("click", async () => {
-    if (cadActionStatus) cadActionStatus.textContent = "Dispatching export job to CAD bridge...";
+    if (cadActionStatus) cadActionStatus.textContent = "Sending a test export...";
     try {
       const res = await fetch("/api/integrations/cad/export-stl-stub", {
         method: "POST",
@@ -3665,10 +3926,10 @@
       if (res.ok) {
         const data = await res.json();
         if (cadPromptText) {
-          cadPromptText.textContent = `${data.note} (Mock download ready: ${data.download_stub_url})`;
+          cadPromptText.textContent = "No 3D model loaded yet — the classmate CAD tool isn't connected.";
         }
         if (cadActionStatus) {
-          cadActionStatus.textContent = `CAD export job ${data.job_id} scheduled.`;
+          cadActionStatus.textContent = `Test export ${data.job_id} accepted by the placeholder bridge. No real file is produced until the CAD tool is connected.`;
         }
       }
     } catch (err) {
@@ -3753,9 +4014,22 @@
     }
   });
 
+  // Escape closes the top-most transient layer: popover, then tools drawer,
+  // then the overlay sidebar on small screens. Native <dialog>s handle their own.
   document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && highlightPopover && !highlightPopover.hidden) {
+    if (e.key !== "Escape" || document.querySelector("dialog[open]")) return;
+    if (highlightPopover && !highlightPopover.hidden) {
       hideHighlightPopover();
+      return;
+    }
+    if (rightToolsDrawer && !rightToolsDrawer.classList.contains("is-collapsed")) {
+      setRightDrawerOpen(false);
+      btnToggleRightDrawer?.focus();
+      return;
+    }
+    if (window.innerWidth < 960 && projectsSidebar && !projectsSidebar.classList.contains("is-collapsed")) {
+      setSidebarOpen(false);
+      btnToggleSidebar?.focus();
     }
   });
 

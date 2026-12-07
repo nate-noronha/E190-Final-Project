@@ -376,3 +376,100 @@ This document records architectural decisions, test verification results, user i
   - Added 4 backend tests in `tests/backend/test_phase7_integrations.py` and `test_phase7_hmc_scraper_and_digikey_elements` in `tests/frontend/test_slice3_ui.py`.
   - Verified live HMC scraper against `make.hmc.edu` and `sites.google.com/g.hmc.edu/hmc-machine-shop` (**46 live tools/machines** synced cleanly).
   - Verified JavaScript syntax (`node --check app/static/js/app.js`) and full test suite: **125/125 passed in 5.89s**.
+
+---
+
+## 2026-12-06: UI/UX Review — Workflow Clarity, Next Steps, Mobile & Accessibility
+
+- **Branch**: `feat/ui-review-fixes` (PR #24)
+- **Focus**: A `/ui-review` pass over the live workspace, checking the welcome, plan, build, drawer and error screens in headless Chrome at 390×844 and 1440×900. The main finding: the discovery → plan → build model is sound, but students often couldn't tell **what to do next**, and the UI showed everything at once.
+- **Decisions & Trade-offs**:
+  - **First-run guidance over a blank prompt**: added idea chips that *pre-fill* the prompt and never auto-send (this keeps the "LLM only on explicit user action" directive), plus cards for the three built-in sample plans, whose `PRESET_PROJECTS` had become unreachable from the UI. Removed the duplicate system welcome bubble; the chat section now appears only once it has a message or an error. The assistant is called "Wally" everywhere instead of "Gemini 2.0".
+  - **Persistent stage tracker** (Describe → Questions → Plan → Build) replaces the Plan/Build toggle, which only appeared after a plan existed. It reuses `#workspace-mode-nav`, `#btn-mode-plan` and `#btn-mode-build` so existing wiring and tests still apply, and marks the current stage with `aria-current="step"`.
+  - **Honest empty states over demo data**: removed the hard-coded solar-tracker BOM rows and the fabricated CAD "PASS" telemetry from the drawer. A sourcing-status legend keeps the `[IN_STOCK_ON_CAMPUS]` / `[EXTERNAL_PURCHASE_NEEDED]` tags explained.
+  - **One progress display, one primary action**: dropped the plan card's duplicate step-count badge and subsystem pills. On ≤959px screens, added a sticky "Start Step-by-Step Build" button above the chat bar, put "Complete & Next" first, and made step-list "Build This Step" full width with a quieter "Mark done" toggle.
+  - **Build-mode closure**: the primary button previews the next step's title. Completing a step shows a toast with **Undo**. The end-of-build banner offers *Ask Wally for final checks* (pre-fills, never sends), *Download build log* (client-side `.txt`, no new endpoint), and *Back to plan*. Step completion now goes through one `setStepCompleted()` helper, and failures show a toast instead of `alert()`.
+  - **Safety by default**: every step in a known facility (machine shop, wood shop, makerspace, electronics) shows a generic "Before you start" checklist, plus any step-specific note. The wording is deliberately generic shop-safety guidance, not a claim about HMC policy.
+  - **Drawer re-scoped** to "Parts, Team & Shop": the subsystem filter moved to chips above the step list it filters. Bulk CSV upload now sits in a collapsed "Steward tools" `<details>`, keeping the placeholder in place while steward workflow discussions are pending. It is not role-gated, because `AUTH_ENABLED=false` for the demo.
+  - **Plain-language failures**: chat and plan errors lead with what happened and what to do; the raw error code and detail stay visible underneath, which still satisfies the honest-failure directive. Replaced jargon: Dispatch → Send, Fork → Branch, Focus Lens → Focus On, "Build Steps". Removed the developer-only Health API and Users footer links.
+  - **Aesthetic directive updated**: CLAUDE.md (AGENTS.md is a symlink to it) now describes the make.hmc.edu gold-on-black theme actually in use instead of the old black-and-white Greek theme. A darker sidebar was suggested but deferred as a branding decision.
+- **Bugs Found & Fixed**:
+  - **Mobile chat bar wasn't docked**: below 960px, `body` had no definite height, so `main` (`flex: 1`, basis 0%) grew to its content and pushed the "docked" chat bar to the end of the page. Fixed by pinning `body.app-shell` to `100dvh`.
+  - **`hidden` ignored by flex containers**: "Sign In / Create Account" showed with `AUTH_ENABLED=false`, and the team-scope toggle and owner row showed on unsaved sample plans. Added a global `[hidden] { display: none !important }` rule. Sync no longer opens a sign-in modal when auth is off.
+  - New Project didn't clear the previous BOM or conversation.
+  - Static asset version bumped to `?v=16`.
+- **Accessibility**: Escape closes the popover, then the drawer (returning focus to its toggle), then the overlay sidebar. Drawer tabs follow the WAI-ARIA tabs pattern with Arrow, Home and End keys. Sync and footer links meet 44px touch targets. The drawer toggle reads "Tools" under 960px instead of being clipped. The review's "missing chat focus ring" finding was wrong: `.chat-fieldset:focus-within` already shows a gold border.
+- **Verification**:
+  - Full test suite: **130/130 passed**. Two frontend assertions moved from the template to `app.js` (`chat-message`, `chat-bubble`, `<time class="chat-time">`), because message bubbles are rendered by JS now that the static welcome bubble is gone. No other test changes.
+  - `node --check app/static/js/app.js` passes.
+  - Headless Chrome (CDP) walkthroughs at 390×844 and 1440×900, run on a throwaway SQLite DB with no LLM keys, with no horizontal overflow at either width:
+    - welcome and starters
+    - sample plan → plan → build
+    - complete, undo and finish
+    - build-log export
+    - drawer tabs and Escape handling
+    - the `GEMINI_NOT_CONFIGURED` error
+    - the discovery screen, with the discover endpoint stubbed in the browser
+  - **Not verified**: real Gemini discovery and plan generation end to end, and team/assignment flows on a saved multi-member project.
+- **Next Steps**:
+  - Review and merge PR #24, then smoke-test on Railway with real Gemini keys, especially discovery → plan on a phone.
+  - Run a short usability check with 2–3 students: can they get from a blank screen to their first build step without help?
+  - Decide on the sidebar color, and whether CSV upload should be role-gated once accounts are re-enabled.
+
+---
+
+## 2026-12-06: Live-API Verification of the UI Review Changes
+
+- **Branch**: `feat/ui-review-fixes` (PR #24)
+- **Focus**: The earlier review ran with no LLM keys. This pass used the real Gemini and DigiKey keys from `.env` against a throwaway SQLite database. Every feature was driven in headless Chrome at 390×844 and 1440×900 to confirm the UI stays clean and clear with real model output.
+- **Exercised live**:
+  - Idea → Gemini discovery questions, including empty-answer validation and "I don't know".
+  - Gemini plan generation: 6–7 steps, BOM, block diagram, guides.
+  - Reopening saved projects; build mode; a step-scoped question to Wally.
+  - Complete/undo persisted on the server.
+  - Chat branching.
+  - Team invite (unknown and known email), subsystem leads, auto-assigned owners, member removal.
+  - DigiKey enrichment.
+  - Live HMC shop sync: 46 tools; inventory API honestly reports HTTP 401 behind SSO.
+  - CSV import, stockroom search, and the CAD placeholder.
+- **Bugs Found & Fixed**:
+  - **Team (pre-existing Phase 6 frontend/backend mismatches)**:
+    - The UI sent `subsystem_focus`, but the API expects `assigned_subsystem`, so chosen leads were silently dropped.
+    - The UI read `user_name`/`user_email` instead of `name`/`email`, so everyone displayed as "Teammate".
+    - The invite-by-email form was never un-hidden.
+    - The member-card markup didn't match the CSS class names.
+    - All fixed; removing a teammate now asks for confirmation.
+  - **DigiKey matched nothing**: LLM part names like "Capacitive Soil Moisture Sensor v1.2" return zero results, while simpler keywords match. `search_part()` now falls back through simplified keywords (`keyword_candidates()`, unit-tested), taking enrichment from 0/3 to 2/3 external parts. Because keyword search can return a plausible but wrong part, the UI labels results "Closest DigiKey match — check before ordering".
+  - **Parts list overflowed the 440px drawer**: now stacked cards, with the always-empty Subsystem column removed. A visually hidden `thead` escaping the drawer made the page taller; fixed by anchoring it in a positioned container and clipping the app shell (`overflow: clip`).
+  - **CAD tab overclaimed** "active and connected" for a placeholder bridge. It now says no CAD tool is connected.
+  - **Rendering and copy**: raw `###` headings in Wally replies now render as headings. Leftover "Fork from here" wording changed to "Branch". CSV import uses its status line instead of `alert()`.
+- **Workflow Polish from Live Use**:
+  - Sticky mobile primary action in every stage: Generate Full Plan → Start Build → Done · Next.
+  - The toast moves to the top on phones so it never covers that button.
+  - An Aesthetic filter chip, because generated plans use that subsystem.
+  - The sidebar lists newest first and labels abandoned discoveries "DRAFT • QUESTIONS PENDING".
+  - The team-steps toggle and owner dropdowns are hidden on solo projects.
+  - The drawer toggle hides while the drawer is open on desktop, so the top bar doesn't wrap.
+- **Verification**: **131/131 tests passed** (one new DigiKey keyword test), and `node --check` passes. Final sweep at both widths: no horizontal overflow and no page shift with the drawer open.
+- **Next Steps**:
+  - Consider asking Gemini for DigiKey-friendly part names (manufacturer part numbers) when generating the BOM.
+  - Decide whether discovery should create a saved project before the plan exists, since abandoned drafts accumulate in the sidebar.
+
+---
+
+## 2026-12-06: Save Projects Only After Plan Generation; DigiKey-Friendly Part Names
+
+- **Branch**: `feat/ui-review-fixes` (PR #24)
+- **Decisions** (requested after the live-API pass):
+  - **Deferred save**: `POST /api/projects/discover` no longer creates a DRAFT project for a new idea. It returns an unsaved `draft` (title, idea, vision summary) that the frontend keeps in memory during the questions stage. The new `POST /api/projects/generate-plan` creates the project and its plan together and saves nothing if Gemini fails. `/{id}/generate-steps` remains for regenerating saved projects, and re-running discovery on a saved project still updates it. Plan persistence is shared via `_persist_generated_plan()`.
+  - **Trade-off**: closing the tab during the questions stage loses the answers. This was accepted to avoid sidebar clutter from abandoned ideas.
+  - **DigiKey-friendly naming**: the plan prompt now requires one purchasable part per BOM line, with the manufacturer part number first when a real, common one exists (never invented). No "A or B" alternatives or version tags go in `part_name`; substitutes go in `external_purchase_note`.
+  - **Exact matching**: the DigiKey lookup tries part-number tokens first, accepted only on an exact match, and the parser prefers DigiKey `ExactMatches` over keyword ranking (previously "A000005" resolved to a USB plug).
+- **Verification**:
+  - **136/136 tests passed**. New tests cover: discovery saves nothing, a failed generation saves nothing, regenerate still works, the prompt naming rules, part-number token extraction, and the exact-match preference.
+  - Each commit was checked on its own.
+  - Live Gemini + DigiKey on a fresh scratch DB:
+    - Discovery and an abandoned idea left the sidebar empty; generating saved exactly one project.
+    - Across two live plans, 6 of 7 external parts matched and 5 were the intended part: Arduino Nano A000005, ESP32-DevKitC-32E, DFRobot SEN0193, TCRT5000, plus the L298N chip rather than a breakout module.
+    - A generic "TT DC gear motor" still matched a bracket, which is why results stay labelled "closest match — check before ordering".
+- **Next Steps**: consider letting students mark a DigiKey match as wrong or pick from the top 3 results.

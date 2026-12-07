@@ -396,3 +396,48 @@ def test_digikey_no_match_is_saved_as_not_found(client: TestClient, session: Ses
             select(ProjectBOMItem).where(ProjectBOMItem.project_id == pid)
         ).one()
         assert persisted.digikey_status == "not_found"
+
+
+def test_digikey_keyword_candidates_simplify_llm_part_names():
+    """LLM part names fall back to simpler DigiKey keywords, most specific first."""
+    from app.integrations.digikey import keyword_candidates
+
+    assert keyword_candidates("Capacitive Soil Moisture Sensor v1.2") == [
+        "Capacitive Soil Moisture Sensor v1.2",
+        "Capacitive Soil Moisture Sensor",
+    ]
+    assert keyword_candidates("ESP8266 or ESP32 Wi-Fi Microcontroller")[1] == "ESP8266 Wi-Fi Microcontroller"
+    assert keyword_candidates("TMC2209 (SilentStepStick) Driver")[1] == "TMC2209 Driver"
+    assert keyword_candidates("Micro-USB or USB-C Cable and Wall Power Adapter")[-1] == "Micro-USB Cable"
+    assert keyword_candidates("Jumper wires") == ["Jumper wires"]
+    assert keyword_candidates("") == []
+
+
+def test_digikey_part_number_tokens_skip_sizes_and_versions():
+    from app.integrations.digikey import part_number_tokens
+
+    assert part_number_tokens("A000005 Arduino Nano board") == ["A000005"]
+    assert part_number_tokens("ESP32-DEVKITC-32E development board") == ["ESP32-DEVKITC-32E"]
+    assert part_number_tokens("TCRT5000 reflective IR sensor") == ["TCRT5000"]
+    for generic in (
+        "PLA filament 1.75mm",
+        "M3x10 socket head screws",
+        "NEMA 17 stepper motor 42x40mm",
+        "Capacitive Soil Moisture Sensor v1.2",
+        "18650 dual battery holder",
+    ):
+        assert part_number_tokens(generic) == [], generic
+
+
+def test_digikey_parser_prefers_exact_matches_over_keyword_ranking():
+    from app.integrations.digikey import parse_digikey_product
+
+    payload = {
+        "Products": [{"ManufacturerProductNumber": "PLUG-USBC", "ProductVariations": [{"DigiKeyProductNumber": "WRONG-ND"}]}],
+        "ExactMatches": [{"ManufacturerProductNumber": "A000005", "ProductVariations": [{"DigiKeyProductNumber": "1050-1001-ND"}]}],
+    }
+    assert parse_digikey_product(payload)["digikey_part_number"] == "1050-1001-ND"
+
+    # Without exact matches, fall back to the top keyword result.
+    payload.pop("ExactMatches")
+    assert parse_digikey_product(payload)["digikey_part_number"] == "WRONG-ND"
