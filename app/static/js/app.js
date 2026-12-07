@@ -712,6 +712,7 @@
     lastRenderedDiagramCode = "";
     resetChatBranchesUI();
     renderTeamPanel(null);
+    renderBOMTable([]);
     if (stepsList) stepsList.innerHTML = "";
     if (discoveryQuestionsList) discoveryQuestionsList.innerHTML = "";
     if (discoveryExtraNotes) discoveryExtraNotes.value = "";
@@ -1171,6 +1172,16 @@
     if (!bomTableBody) return;
     const items = bomItems || [];
     bomTableBody.innerHTML = "";
+
+    if (items.length === 0) {
+      bomTableBody.innerHTML = `<tr class="bom-empty-row"><td colspan="5" class="table-empty-cell">${
+        currentProject
+          ? "This plan has no parts listed. Ask Wally to draft a bill of materials."
+          : "No parts yet. Your bill of materials appears here once Wally generates a plan."
+      }</td></tr>`;
+      if (bomCountBadge) bomCountBadge.textContent = currentProject ? "0 ITEMS" : "NO PLAN YET";
+      return;
+    }
 
     items.forEach((item) => {
       const tr = document.createElement("tr");

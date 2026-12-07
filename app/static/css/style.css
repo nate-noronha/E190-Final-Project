@@ -1687,6 +1687,39 @@ select:focus-visible {
   border: none;
 }
 
+.source-tag.pending {
+  background-color: transparent;
+  color: var(--make-soft);
+  border: 1px dashed var(--make-surface-300);
+}
+
+.bom-legend {
+  list-style: none;
+  margin: 0 0 0.75rem;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  font-size: 0.8rem;
+  color: var(--make-soft);
+}
+
+.bom-legend li {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+
+/* Empty-state row shown in data tables before a plan exists */
+.table-empty-cell {
+  padding: 1.25rem 1rem;
+  color: var(--make-soft);
+  font-style: italic;
+  text-align: center;
+  white-space: normal;
+}
+
 /* ==========================================================================
    8. STEWARD SAFETY QUEUE & STOCKROOM CARDS
    ========================================================================== */

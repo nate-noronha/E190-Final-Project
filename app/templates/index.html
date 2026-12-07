@@ -473,7 +473,7 @@
       <section class="bom-section" aria-label="Bill of Materials Checklist">
         <header class="section-subhead">
           <h3 class="subhead-title">BILL OF MATERIALS (BOM) &bull; CAMPUS VS EXTERNAL</h3>
-          <span class="subhead-badge" id="bom-items-count-badge">TOTAL ITEMS: 4</span>
+          <span class="subhead-badge" id="bom-items-count-badge">NO PLAN YET</span>
         </header>
 
         <section class="digikey-toolbar" aria-label="DigiKey BOM Enrichment">
@@ -482,6 +482,11 @@
           </button>
           <p id="digikey-action-status" class="action-status-pill" role="status" aria-live="polite" hidden></p>
         </section>
+
+        <ul class="bom-legend" aria-label="Sourcing status key">
+          <li><span class="source-tag in-stock">[IN_STOCK_ON_CAMPUS]</span> Pick up from a campus bin</li>
+          <li><span class="source-tag external">[EXTERNAL_PURCHASE_NEEDED]</span> Order it &mdash; check lead time</li>
+        </ul>
 
         <section class="table-container">
           <table class="stark-table" aria-label="BOM Inventory Audit Table">
@@ -495,33 +500,8 @@
               </tr>
             </thead>
             <tbody id="bom-table-body">
-              <tr>
-                <td><strong>6061-T6 Round Bar 2.0" OD</strong></td>
-                <td><kbd>[MECHANICAL]</kbd></td>
-                <td><code>120 mm</code></td>
-                <td><span class="source-tag in-stock">[IN_STOCK_ON_CAMPUS]</span></td>
-                <td><code>BIN: MS-RND-04 &bull; SKU: MS-6061-200</code></td>
-              </tr>
-              <tr>
-                <td><strong>TMC2209 SilentStepStick Driver</strong></td>
-                <td><kbd>[ELECTRICAL]</kbd></td>
-                <td><code>2 pcs</code></td>
-                <td><span class="source-tag in-stock">[IN_STOCK_ON_CAMPUS]</span></td>
-                <td><code>BIN: EE-DRV-12 &bull; SKU: EE-TMC-2209</code></td>
-              </tr>
-              <tr>
-                <td><strong>AS5600 12-Bit Magnetic Rotary Encoder</strong></td>
-                <td><kbd>[ELECTRICAL]</kbd></td>
-                <td><code>1 pc</code></td>
-                <td><span class="source-tag external">[EXTERNAL_PURCHASE_NEEDED]</span></td>
-                <td><em>DigiKey #1568-1248-ND (Lead: 2 Days)</em></td>
-              </tr>
-              <tr>
-                <td><strong>NEMA 17 Stepper Motor 42&times;40mm</strong></td>
-                <td><kbd>[ELECTRICAL]</kbd></td>
-                <td><code>2 pcs</code></td>
-                <td><span class="source-tag in-stock">[IN_STOCK_ON_CAMPUS]</span></td>
-                <td><code>BIN: EE-MOT-08 &bull; SKU: EE-NEMA-17</code></td>
+              <tr class="bom-empty-row">
+                <td colspan="5" class="table-empty-cell">No parts yet. Your bill of materials appears here once Wally generates a plan.</td>
               </tr>
             </tbody>
           </table>
@@ -723,9 +703,9 @@
     <!-- ================================================================= -->
     <section id="tab-cad" class="view-panel" aria-labelledby="btn-tab-cad" hidden>
       <header class="panel-header">
-        <span class="panel-order-tag">[MODULE: 3D VISUALIZATION HARNESS]</span>
-        <h2 class="panel-title">CLASSMATE CAD PREVIEW &bull; INTEGRATION HARNESS</h2>
-        <p class="panel-desc">Dedicated WebGL / Three.js viewport harness prepared for seamless docking of classmate 3D visualization and CAD analysis micro-tool.</p>
+        <span class="panel-order-tag">[COMING SOON &bull; CLASSMATE INTEGRATION]</span>
+        <h2 class="panel-title">3D CAD PREVIEW</h2>
+        <p class="panel-desc">A classmate&rsquo;s 3D viewer will plug in here. Until it&rsquo;s connected, no model or measurements are shown.</p>
       </header>
 
       <section class="cad-action-controls" aria-label="CAD Bridge Actions">
@@ -755,7 +735,7 @@
       </figure>
 
       <aside class="cad-metadata-table-card" aria-label="Geometric Telemetry">
-        <h3 class="metadata-title">GEOMETRIC TELEMETRY &amp; INTERFERENCE AUDIT</h3>
+        <h3 class="metadata-title">GEOMETRY CHECKS (SAMPLE LIMITS &bull; NO MODEL LOADED)</h3>
         <table class="stark-table" aria-label="CAD Telemetry Table">
           <thead>
             <tr>
@@ -768,21 +748,21 @@
           <tbody>
             <tr>
               <th scope="row">BOUNDING ENVELOPE</th>
-              <td><code>140.0 &times; 85.0 &times; 62.5 mm</code></td>
+              <td><code>&mdash;</code></td>
               <td><code>150.0 &times; 100.0 &times; 100.0 mm</code></td>
-              <td><span class="source-tag in-stock">[WITHIN_BOUNDS]</span></td>
+              <td><span class="source-tag pending">[AWAITING_MODEL]</span></td>
             </tr>
             <tr>
               <th scope="row">ESTIMATED MASS</th>
-              <td><code>312.4 grams (Al + PETG)</code></td>
+              <td><code>&mdash;</code></td>
               <td><code>500.0 grams max</code></td>
-              <td><span class="source-tag in-stock">[PASS]</span></td>
+              <td><span class="source-tag pending">[AWAITING_MODEL]</span></td>
             </tr>
             <tr>
               <th scope="row">TOOL CLEARANCE</th>
-              <td><code>12.5 mm spindle clearance</code></td>
+              <td><code>&mdash;</code></td>
               <td><code>8.0 mm min</code></td>
-              <td><span class="source-tag in-stock">[NO_COLLISION]</span></td>
+              <td><span class="source-tag pending">[AWAITING_MODEL]</span></td>
             </tr>
           </tbody>
         </table>
