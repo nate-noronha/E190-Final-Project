@@ -3432,6 +3432,66 @@
     });
   }
 
+  /* --------------------------------------------------------------------------
+     Lists in chat replies: "1. ..." / "- ..." lines become <ol>/<ul> with
+     spacing between items. Lines that follow an item (without a marker) are
+     treated as the rest of that item. A bold lead-in ("**Title:** text") is
+     shown as the item's title on its own line.
+     -------------------------------------------------------------------------- */
+  const CHAT_LIST_ITEM_RE = /^\s*(?:(\d{1,3})[.)]|[-*\u2022])\s+(.*)$/;
+  const CHAT_LIST_LEAD_RE = /^\*\*(.+?)\*\*\s*:?\s*([\s\S]*)$/;
+
+  function renderChatListItem(item) {
+    const text = item.lines.join(" ").replace(/\s+/g, " ").trim();
+    const valueAttr = item.number != null ? ` value="${item.number}"` : "";
+    const lead = CHAT_LIST_LEAD_RE.exec(text);
+    if (lead && lead[2]) {
+      const title = lead[1].replace(/:\s*$/, "");
+      return `<li${valueAttr}><strong class="chat-list-lead">${formatInline(escapeHtml(title))}</strong>${formatInline(escapeHtml(lead[2]))}</li>`;
+    }
+    return `<li${valueAttr}>${formatInline(escapeHtml(text))}</li>`;
+  }
+
+  function renderChatBlock(block) {
+    const out = [];
+    let textLines = [];
+    let list = null; // { ordered, items: [{ number, lines }] }
+
+    const flushPara = () => {
+      const para = textLines.join("\n").trim();
+      textLines = [];
+      if (para) out.push(`<p class="chat-text">${formatInline(escapeHtml(para))}</p>`);
+    };
+    const flushList = () => {
+      if (!list) return;
+      const tag = list.ordered ? "ol" : "ul";
+      out.push(`<${tag} class="chat-list">${list.items.map(renderChatListItem).join("")}</${tag}>`);
+      list = null;
+    };
+
+    block.split("\n").forEach((line) => {
+      const m = CHAT_LIST_ITEM_RE.exec(line);
+      if (m) {
+        const ordered = m[1] != null;
+        if (!list || list.ordered !== ordered) {
+          flushPara();
+          flushList();
+          list = { ordered, items: [] };
+        }
+        list.items.push({ number: ordered ? Number(m[1]) : null, lines: [m[2]] });
+      } else if (list && line.trim()) {
+        // Continuation of the current list item.
+        list.items[list.items.length - 1].lines.push(line.trim());
+      } else {
+        flushList();
+        textLines.push(line);
+      }
+    });
+    flushPara();
+    flushList();
+    return out.join("");
+  }
+
   function renderRichChatText(text) {
     const lines = convertJsonBlocks(text).split("\n");
     const parts = [];
@@ -3441,12 +3501,12 @@
       const joined = textBuffer.join("\n").trim();
       textBuffer = [];
       if (!joined) return;
-      // One <p> per blank-line-separated chunk so steps read as paragraphs.
+      // One chunk per blank-line-separated block; lists inside a chunk become real lists.
       joined
         .split(/\n\s*\n+/)
-        .map((para) => para.trim())
+        .map((para) => para.replace(/^\s*\n|\s+$/g, ""))
         .filter(Boolean)
-        .forEach((para) => parts.push(`<p class="chat-text">${formatInline(escapeHtml(para))}</p>`));
+        .forEach((para) => parts.push(renderChatBlock(para)));
     };
 
     for (let i = 0; i < lines.length; i++) {
