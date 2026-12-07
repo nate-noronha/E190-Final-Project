@@ -69,8 +69,6 @@
 
       <nav class="footer-nav" aria-label="Quick System Links">
         <ul class="footer-links-list">
-          <li><a href="/health" class="footer-link">Health API</a></li>
-          <li><a href="/api/users" class="footer-link">Users</a></li>
           <li><a href="#safety-disclaimer" class="footer-link">Safety</a></li>
         </ul>
       </nav>
@@ -160,10 +158,10 @@
         <aside id="discovery-alert-box" class="stark-alert-box" role="alert" hidden>
           <header class="alert-header">
             <span class="alert-icon" aria-hidden="true">&#9888;</span>
-            <strong class="alert-title" id="discovery-alert-title">PLAN GENERATION FAILED</strong>
+            <strong class="alert-title" id="discovery-alert-title">Couldn&rsquo;t build your plan</strong>
           </header>
           <p class="alert-message" id="discovery-alert-message"></p>
-          <button type="button" id="btn-retry-plan-gen" class="btn-alert-retry">RETRY</button>
+          <button type="button" id="btn-retry-plan-gen" class="btn-alert-retry">Retry</button>
         </aside>
 
         <form id="discovery-form" class="discovery-form" onsubmit="return false;">
@@ -227,7 +225,7 @@
       <!-- MANUFACTURING STEP READER (visible in Plan Overview once steps exist) -->
       <section id="manufacturing-flow-section" class="manufacturing-flow" aria-label="Manufacturing Step Reader" hidden>
         <header class="section-subhead">
-          <h3 class="subhead-title">SEQUENTIAL MANUFACTURING OPERATIONS</h3>
+          <h3 class="subhead-title">BUILD STEPS</h3>
           <span class="subhead-badge" id="active-subsystem-badge">ALL STEPS</span>
         </header>
 
@@ -315,7 +313,7 @@
         <!-- Chat Branch Switcher Strip (Phase 5 — Zero Divs) -->
         <nav id="chat-branch-nav" class="chat-branch-nav" aria-label="Chat Conversation Branches" hidden>
           <ul id="chat-branch-list" class="chat-branch-list"></ul>
-          <button type="button" id="btn-new-fork-from-tip" class="btn-fork-branch" title="Fork a new conversation path from here">&#9741; Fork Chat</button>
+          <button type="button" id="btn-new-fork-from-tip" class="btn-fork-branch" title="Start a separate conversation branch from here">&#9741; Branch Chat</button>
         </nav>
         <p id="chat-branch-context" class="chat-branch-context" hidden></p>
 
@@ -323,10 +321,10 @@
         <aside class="stark-alert-box chat-alert-box" id="chat-alert-box" role="alert" hidden>
           <header class="alert-header">
             <span class="alert-icon" aria-hidden="true">&#9888;</span>
-            <strong class="alert-title" id="chat-alert-title">CHAT QUERY FAILED</strong>
+            <strong class="alert-title" id="chat-alert-title">Wally couldn&rsquo;t answer</strong>
           </header>
           <p class="alert-message" id="chat-alert-message"></p>
-          <button type="button" class="btn-alert-retry" id="btn-retry-chat">RETRY</button>
+          <button type="button" class="btn-alert-retry" id="btn-retry-chat">Retry</button>
         </aside>
 
         <progress id="chat-progress" class="stark-progress" value="0" max="100" aria-label="Chat query progress" hidden></progress>
@@ -343,15 +341,15 @@
       </p>
       <form id="chat-form" class="stark-form chat-input-form chatgpt-prompt-bar" onsubmit="return false;">
         <fieldset class="stark-fieldset chat-fieldset">
-          <legend class="sr-only">Ask Fabrication Assistant</legend>
+          <legend class="sr-only">Ask Wally</legend>
           <label for="chat-input" class="stark-label sr-only">YOUR QUESTION</label>
           <textarea id="chat-input" name="message" class="stark-textarea chat-textarea" rows="1" placeholder="Describe a project or ask Wally..." required></textarea>
-          <button type="button" id="btn-send-chat" class="btn-action-primary chat-submit-btn" aria-label="Dispatch query">
-            <span class="sr-only">DISPATCH QUERY</span>
+          <button type="button" id="btn-send-chat" class="btn-action-primary chat-submit-btn" aria-label="Send to Wally">
+            <span class="sr-only">Send to Wally</span>
             <span aria-hidden="true">&uarr;</span>
           </button>
         </fieldset>
-        <p id="chat-action-status" class="action-status-pill chat-status-pill" role="status" aria-live="polite">Chat ready &bull; Describe your build or ask a question.</p>
+        <p id="chat-action-status" class="action-status-pill chat-status-pill" role="status" aria-live="polite">Describe what you want to build, or ask Wally a question.</p>
       </form>
     </footer>
 
@@ -712,10 +710,10 @@
 
       <section class="cad-action-controls" aria-label="CAD Bridge Actions">
         <button type="button" id="btn-check-cad-status" class="btn-action-primary">
-          POLL CAD BRIDGE STATUS
+          Check Viewer Connection
         </button>
         <button type="button" id="btn-export-cad-stub" class="btn-action-cancel">
-          EXPORT MOCK STL JOB
+          Send Test Export
         </button>
         <p id="cad-action-status" class="action-status-pill" role="status" aria-live="polite">Bridge standby.</p>
       </section>
@@ -729,10 +727,10 @@
             <kbd class="axis-z">Z</kbd>
           </span>
           <code class="cad-telemetry-tag" id="cad-telemetry-status">[RENDER_STATUS: STANDBY &bull; THREE.JS_DOCK_READY &bull; ORTHOGRAPHIC]</code>
-          <p class="cad-prompt-text" id="cad-prompt-text">Awaiting 3D STEP / STL / GLTF Model Stream from CAD Subsystem</p>
+          <p class="cad-prompt-text" id="cad-prompt-text">No 3D model loaded yet</p>
         </section>
         <figcaption class="cad-caption">
-          <strong>FIGURE 1.1:</strong> 3D CAD preview integration boundary. Designed to accept postMessage or iframe event bus from classmate geometry analyzer.
+          The 3D viewer will appear here once the classmate CAD tool is connected.
         </figcaption>
       </figure>
 
@@ -813,8 +811,8 @@
   <dialog id="fork-chat-modal" class="stark-dialog fork-dialog" aria-labelledby="fork-modal-title">
     <form id="fork-chat-form" class="dialog-form" onsubmit="return false;">
       <header class="auth-modal-header">
-        <h2 id="fork-modal-title" class="auth-modal-title">Fork Conversation Path</h2>
-        <p id="fork-modal-hint" class="auth-modal-hint">Branch from this point to explore a separate subsystem or design angle.</p>
+        <h2 id="fork-modal-title" class="auth-modal-title">Branch This Chat</h2>
+        <p id="fork-modal-hint" class="auth-modal-hint">Explore a different subsystem or design idea without cluttering your main conversation.</p>
       </header>
 
       <section class="auth-field-group">
@@ -823,7 +821,7 @@
       </section>
 
       <section class="auth-field-group">
-        <label for="fork-subsystem-select" class="auth-label">Subsystem Focus Lens</label>
+        <label for="fork-subsystem-select" class="auth-label">Focus On</label>
         <select id="fork-subsystem-select" class="stark-select">
           <option value="">General (All Subsystems)</option>
           <option value="electrical">Electrical</option>
@@ -838,7 +836,7 @@
 
       <menu class="auth-modal-actions">
         <button type="button" id="btn-fork-cancel" class="btn-action-cancel">Cancel</button>
-        <button type="submit" id="btn-fork-submit" class="btn-action-primary">Create Fork &rarr;</button>
+        <button type="submit" id="btn-fork-submit" class="btn-action-primary">Create Branch &rarr;</button>
       </menu>
     </form>
   </dialog>

@@ -2107,10 +2107,19 @@ select:focus-visible {
   color: #FF8A88;
 }
 
-.alert-message {
+/* Raw error code + detail, kept for honest debugging */
+.alert-detail {
+  display: inline-block;
+  margin-top: 0.4rem;
   font-family: var(--font-mono);
-  font-size: 0.78rem;
-  line-height: 1.45;
+  font-size: 0.74rem;
+  color: var(--make-muted);
+}
+
+.alert-message {
+  font-family: var(--font-sans);
+  font-size: 0.9rem;
+  line-height: 1.5;
   background-color: var(--make-surface-0);
   color: var(--make-text-strong);
   padding: 0.6rem 0.75rem;

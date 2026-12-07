@@ -1369,9 +1369,14 @@
   function showDiscoveryError(errorCode, errorDetail) {
     if (!discoveryAlertBox || !discoveryAlertMessage) return;
     if (discoveryAlertTitle) {
-      discoveryAlertTitle.textContent = `PLAN GENERATION FAILED • [${errorCode}]`;
+      discoveryAlertTitle.textContent = "Couldn't build your plan";
     }
-    discoveryAlertMessage.textContent = `${errorCode}: ${errorDetail}`;
+    discoveryAlertMessage.textContent = friendlyErrorText(errorCode).replace("your text is still in the box", "your answers are saved");
+    const detail = document.createElement("code");
+    detail.className = "alert-detail";
+    detail.textContent = `${errorCode}: ${errorDetail}`;
+    discoveryAlertMessage.appendChild(document.createElement("br"));
+    discoveryAlertMessage.appendChild(detail);
     discoveryAlertBox.removeAttribute("hidden");
   }
 
@@ -1426,7 +1431,7 @@
         chatInput.placeholder = "Ask Wally about your plan...";
       }
       if (chatActionStatus) {
-        chatActionStatus.textContent = "Plan overview ready • Switch to Step-by-Step Build or ask a question.";
+        chatActionStatus.textContent = "Review your plan, then start building — or ask Wally a question.";
       }
     } else if (stage === "build") {
       renderBuildModeStep();
@@ -1444,7 +1449,7 @@
         chatInput.placeholder = "Describe a project or ask Wally...";
       }
       if (chatActionStatus) {
-        chatActionStatus.textContent = "Chat ready • Describe your build or ask a question.";
+        chatActionStatus.textContent = "Describe what you want to build, or ask Wally a question.";
       }
     }
     renderMotivationProgress();
@@ -1982,7 +1987,7 @@
       chatInput.placeholder = `Ask about Step ${stepNum}: ${step.title}`;
     }
     if (chatActionStatus) {
-      chatActionStatus.textContent = `Build Mode • Asking questions scopes Gemini to Step ${stepNum} of ${allSteps.length}.`;
+      chatActionStatus.textContent = `Questions you ask now are about Step ${stepNum} of ${allSteps.length}.`;
     }
     renderMotivationProgress();
   }
@@ -3205,20 +3210,46 @@
   /* ==========================================================================
      11. CONVERSATIONAL REFINEMENT (CHAT)
      ========================================================================== */
+  /* Plain-language explanation for each failure code; the raw code and
+     detail are still shown underneath for honest debugging. */
+  function friendlyErrorText(errorCode) {
+    const code = String(errorCode || "").toUpperCase();
+    if (code === "GEMINI_NOT_CONFIGURED") {
+      return "Wally isn't connected to its AI service on this server right now. Your text is still in the box — try again later, or let the course staff know.";
+    }
+    if (code.includes("TIMEOUT") || code === "NETWORK_TIMEOUT") {
+      return "Couldn't reach Wally — the connection dropped or took too long. Check your internet and press Retry; your text is still in the box.";
+    }
+    if (code === "GEMINI_UPSTREAM_ERROR" || code.startsWith("HTTP_5")) {
+      return "Wally's AI service had a problem answering. This is usually temporary — press Retry in a moment.";
+    }
+    if (code === "PROJECT_INIT_FAILED") {
+      return "Couldn't save a new project for this conversation. Press Retry; if it keeps failing, refresh the page.";
+    }
+    return "Something went wrong talking to Wally. Press Retry; your text is still in the box.";
+  }
+
   function showChatError(errorCode, errorDetail) {
     if (!chatAlertBox || !chatAlertMessage) return;
 
     if (chatAlertTitle) {
-      chatAlertTitle.textContent = `QUERY FAILED • [${errorCode}]`;
+      chatAlertTitle.textContent = "Wally couldn't answer";
     }
-    chatAlertMessage.textContent = `${errorCode}: ${errorDetail}`;
+    chatAlertMessage.textContent = friendlyErrorText(errorCode);
+    const detail = document.createElement("code");
+    detail.className = "alert-detail";
+    detail.textContent = `${errorCode}: ${errorDetail}`;
+    chatAlertMessage.appendChild(document.createElement("br"));
+    chatAlertMessage.appendChild(detail);
     chatAlertBox.removeAttribute("hidden");
+    // Wait a frame so the chat section is un-hidden before scrolling to it.
+    requestAnimationFrame(() => chatAlertBox.scrollIntoView({ behavior: "smooth", block: "nearest" }));
 
     if (chatStatusBadge) {
       chatStatusBadge.textContent = "[STATUS: ERROR]";
     }
     if (chatActionStatus) {
-      chatActionStatus.textContent = `Query error: ${errorCode}. See diagnostic above.`;
+      chatActionStatus.textContent = "Wally couldn't answer — see the message above, then press Retry.";
     }
   }
 
@@ -3509,8 +3540,8 @@
       chatThreadList.appendChild(chatLoaderItem);
       chatLoaderItem.scrollIntoView({ behavior: "smooth", block: "nearest" });
     }
-    if (chatStatusBadge) chatStatusBadge.textContent = "[STATUS: CONSULTING GEMINI...]";
-    if (chatActionStatus) chatActionStatus.textContent = "Gemini analyzing tooling parameters and physical constraints...";
+    if (chatStatusBadge) chatStatusBadge.textContent = "[STATUS: THINKING...]";
+    if (chatActionStatus) chatActionStatus.textContent = "Wally is thinking...";
 
     try {
       const useThreadApi = Boolean(activeThreadId);
@@ -3565,7 +3596,7 @@
       } else {
         const errPayload = await response.json().catch(() => ({}));
         const errCode = errPayload.error || `HTTP_${response.status}`;
-        const errMsg = errPayload.message || response.statusText || "Gemini chat query failed.";
+        const errMsg = errPayload.message || response.statusText || "Chat request failed.";
         showChatError(errCode, errMsg);
       }
     } catch (networkErr) {
