@@ -7,7 +7,9 @@ Only explicit POST requests to /generate-steps and /chat trigger Gemini.
 
 import json
 import logging
+import re
 import secrets
+from types import SimpleNamespace
 from typing import Any, List, Optional
 
 from fastapi import APIRouter, Body, Depends, HTTPException
@@ -25,13 +27,18 @@ from app.integrations.digikey import (
 )
 from app.integrations.hmc_scraper import build_live_shop_context
 from app.models.domain import Project, ProjectBOMItem, ProjectMember, ProjectStep, User
-from app.models.enums import BOMSourceStatusEnum, ProjectStatusEnum, SubsystemEnum
+from app.models.enums import BOMSourceStatusEnum, ProjectStatusEnum, RoleEnum, SubsystemEnum
 from app.models.schemas import (
     DigiKeyEnrichRequest,
     DigiKeyEnrichResponse,
     DiscoveryQuestionRead,
     ErrorResponse,
     GenerateStepsRequest,
+    GuestBOMPayload,
+    GuestChatRequest,
+    GuestPreviewPlanResponse,
+    GuestProjectSaveRequest,
+    GuestStepPayload,
     ProjectBOMItemRead,
     ProjectChatRequest,
     ProjectChatResponse,
@@ -48,7 +55,7 @@ from app.models.schemas import (
     ProjectRead,
 )
 from app.routers.integrations import get_digikey_service
-from app.services.auth import get_optional_current_user
+from app.services.auth import get_current_user, get_optional_current_user, is_auth_enabled
 from app.services.gemini import (
     GeminiConfigurationError,
     GeminiNetworkError,
@@ -259,11 +266,22 @@ def _get_authorized_project(
     session: Session,
     current_user: Optional[User],
 ) -> Project:
-    """Fetch a project or raise 404; allow owner or ProjectMember, else 403."""
+    """Fetch a project or raise 404; allow owner or ProjectMember, else 401/403."""
     project = session.get(Project, project_id)
     if project is None:
         raise HTTPException(status_code=404, detail="Project not found")
-    if current_user is not None and project.student_id != current_user.id:
+    if current_user is None:
+        if is_auth_enabled():
+            owner = session.get(User, project.student_id)
+            if owner is not None and (
+                owner.password_hash is not None or owner.google_sub is not None
+            ):
+                raise HTTPException(
+                    status_code=401,
+                    detail="Sign in to access this private project.",
+                )
+        return project
+    if project.student_id != current_user.id:
         member = session.exec(
             select(ProjectMember).where(
                 ProjectMember.project_id == project.id,
@@ -363,25 +381,27 @@ def list_projects(
             detail="Sign in to sync your private projects.",
         )
 
+    if current_user is None:
+        return []
+
     stmt = select(Project)
-    if current_user is not None:
-        member_pids = list(
-            session.exec(
-                select(ProjectMember.project_id).where(
-                    ProjectMember.user_id == current_user.id
-                )
-            ).all()
-        )
-        if member_pids:
-            stmt = stmt.where(
-                or_(
-                    Project.student_id == current_user.id,
-                    Project.id.in_(member_pids),
-                )
+    member_pids = list(
+        session.exec(
+            select(ProjectMember.project_id).where(
+                ProjectMember.user_id == current_user.id
             )
-        else:
-            stmt = stmt.where(Project.student_id == current_user.id)
-        stmt = stmt.order_by(Project.created_at.desc())
+        ).all()
+    )
+    if member_pids:
+        stmt = stmt.where(
+            or_(
+                Project.student_id == current_user.id,
+                Project.id.in_(member_pids),
+            )
+        )
+    else:
+        stmt = stmt.where(Project.student_id == current_user.id)
+    stmt = stmt.order_by(Project.created_at.desc())
 
     projects = session.exec(stmt).all()
     return [_load_project_read(p, session) for p in projects]
@@ -445,15 +465,8 @@ def discover_project(
     """
     Stage 1 explicit user-triggered endpoint: ask clarifying questions, tailored to
     the idea's detail and the user's apparent experience, before full build-plan
-    generation.
+    generation. Works for both signed-in users and guests (nothing saved here).
     """
-    owner_id = current_user.id if current_user is not None else payload.student_id
-    if owner_id is None:
-        raise HTTPException(
-            status_code=422,
-            detail="student_id is required when unauthenticated.",
-        )
-
     existing_project: Optional[Project] = None
     if payload.project_id is not None:
         existing_project = _get_authorized_project(
@@ -616,6 +629,188 @@ def create_project_with_plan(
     session.flush()  # assign project.id before steps/BOM reference it
     _ensure_project_team_setup(project, session)
     _persist_generated_plan(project, plan, session)
+    session.refresh(project)
+    return _load_project_read(project, session)
+
+
+@router.post("/preview-plan", response_model=GuestPreviewPlanResponse)
+def preview_guest_plan(
+    payload: ProjectPlanCreateRequest,
+    session: Session = Depends(get_session),
+    gemini: GeminiService = Depends(get_gemini_service),
+):
+    """
+    Guest-mode plan generation: runs Gemini and returns an unsaved preview plan
+    (zero database writes so guests can explore before signing in).
+    """
+    notes = (payload.discovery_answers or "").strip()
+    effective_description = (
+        f"{payload.idea}\n\nClarified Requirements & Constraints:\n{notes}"
+        if notes
+        else payload.idea
+    )
+    shop_ctx = build_live_shop_context(session)
+    if shop_ctx:
+        effective_description = f"{effective_description}\n\n{shop_ctx}"
+
+    try:
+        plan = gemini.generate_project_plan(payload.title[:200], effective_description)
+    except GeminiServiceError as exc:
+        return _gemini_error_response(exc, "preview-plan")
+
+    diagram = sanitize_mermaid_diagram(getattr(plan, "block_diagram_mermaid", None))
+    if diagram is None and plan.steps:
+        diagram = build_fallback_block_diagram(payload.title[:200], plan.steps)
+    guides = sanitize_external_guides(getattr(plan, "external_guides", None) or [])
+
+    return GuestPreviewPlanResponse(
+        id=None,
+        student_id=None,
+        saved=False,
+        title=payload.title[:200],
+        description=payload.idea,
+        status=ProjectStatusEnum.IN_PROGRESS,
+        plan_summary=plan.summary,
+        discovery_notes=notes or None,
+        current_step_order=1,
+        block_diagram_mermaid=diagram,
+        external_guides=guides,
+        steps=[
+            GuestStepPayload(
+                step_order=s.step_order,
+                subsystem=s.subsystem,
+                title=s.title,
+                instructions=s.instructions,
+                facility=s.facility,
+                safety_level=s.safety_level,
+                requires_steward_signoff=s.requires_steward_signoff,
+                safety_notes=s.safety_notes,
+                is_completed=False,
+            )
+            for s in plan.steps
+        ],
+        bom_items=[
+            GuestBOMPayload(
+                part_name=b.part_name,
+                quantity_needed=b.quantity_needed,
+                source_status=b.source_status,
+                external_purchase_note=b.external_purchase_note,
+            )
+            for b in plan.bom_items
+        ],
+        members=[],
+    )
+
+
+@router.post("/guest-chat", response_model=ProjectChatResponse)
+def guest_project_chat(
+    payload: GuestChatRequest,
+    gemini: GeminiService = Depends(get_gemini_service),
+):
+    """
+    Guest-mode follow-up chat: answers step-scoped questions for an unsaved plan
+    with zero database writes.
+    """
+    sim_steps = [
+        SimpleNamespace(
+            step_order=s.step_order,
+            subsystem=s.subsystem,
+            title=s.title,
+            instructions=s.instructions,
+            facility=s.facility,
+            safety_level=s.safety_level,
+        )
+        for s in payload.steps
+    ]
+    active_step = (
+        next((s for s in sim_steps if s.step_order == payload.active_step_order), None)
+        if payload.active_step_order is not None
+        else None
+    )
+
+    try:
+        chat_kwargs: dict[str, Any] = {
+            "title": payload.title,
+            "description": payload.description,
+            "steps": sim_steps,
+            "history": payload.history,
+            "user_message": payload.message,
+        }
+        if active_step is not None:
+            chat_kwargs["active_step"] = active_step
+        reply = gemini.project_chat(**chat_kwargs)
+    except GeminiServiceError as exc:
+        return _gemini_error_response(exc, "guest-chat")
+
+    return ProjectChatResponse(reply=reply)
+
+
+@router.post("/save-guest", status_code=201, response_model=ProjectRead)
+def save_guest_project(
+    payload: GuestProjectSaveRequest,
+    session: Session = Depends(get_session),
+    current_user: User = Depends(get_current_user),
+) -> ProjectRead:
+    """
+    Persist an already-generated guest build plan into the signed-in user's
+    private account (zero LLM calls).
+    """
+    assert current_user.id is not None
+    diagram = sanitize_mermaid_diagram(payload.block_diagram_mermaid)
+    guides = [g.model_dump() for g in (payload.external_guides or [])]
+    project = Project(
+        student_id=current_user.id,
+        title=payload.title[:200],
+        description=payload.description,
+        plan_summary=payload.plan_summary,
+        discovery_notes=payload.discovery_notes,
+        block_diagram_mermaid=diagram,
+        external_guides_json=json.dumps(guides) if guides else None,
+        current_step_order=max(1, payload.current_step_order),
+        status=ProjectStatusEnum.IN_PROGRESS,
+        invite_code=_generate_invite_code(),
+    )
+    session.add(project)
+    session.flush()
+    _ensure_project_team_setup(project, session)
+
+    for s in payload.steps:
+        session.add(
+            ProjectStep(
+                project_id=project.id,
+                step_order=max(1, s.step_order),
+                subsystem=s.subsystem,
+                title=s.title[:200],
+                instructions=s.instructions,
+                facility=s.facility,
+                safety_level=s.safety_level,
+                requires_steward_signoff=s.requires_steward_signoff,
+                safety_notes=s.safety_notes,
+                is_completed=bool(s.is_completed),
+                assigned_to_user_id=None,
+            )
+        )
+
+    for b in payload.bom_items:
+        session.add(
+            ProjectBOMItem(
+                project_id=project.id,
+                part_name=b.part_name[:200],
+                quantity_needed=max(1, b.quantity_needed),
+                source_status=b.source_status,
+                external_purchase_note=b.external_purchase_note,
+                digikey_part_number=b.digikey_part_number,
+                manufacturer_part_number=b.manufacturer_part_number,
+                unit_price_usd=b.unit_price_usd,
+                stock_available=b.stock_available,
+                product_url=b.product_url,
+                datasheet_url=b.datasheet_url,
+                pinout_summary=b.pinout_summary,
+                digikey_status=b.digikey_status,
+            )
+        )
+
+    session.commit()
     session.refresh(project)
     return _load_project_read(project, session)
 
@@ -812,10 +1007,22 @@ def add_project_member(
             None,
         )
         if target_user is None:
-            raise HTTPException(
-                status_code=404,
-                detail=f"No registered Wally account found for {target_email}. Ask them to create an account first.",
+            if "@" not in target_email or "." not in target_email.split("@", 1)[1]:
+                raise HTTPException(
+                    status_code=422,
+                    detail="Please enter a valid teammate email address.",
+                )
+            local_part = target_email.split("@", 1)[0]
+            placeholder_name = (
+                re.sub(r"[._+-]+", " ", local_part).strip().title() or target_email
             )
+            target_user = User(
+                name=placeholder_name[:120],
+                email=target_email,
+                role=RoleEnum.STUDENT,
+            )
+            session.add(target_user)
+            session.flush()
 
         existing = session.exec(
             select(ProjectMember).where(

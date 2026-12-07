@@ -473,3 +473,22 @@ This document records architectural decisions, test verification results, user i
     - Across two live plans, 6 of 7 external parts matched and 5 were the intended part: Arduino Nano A000005, ESP32-DevKitC-32E, DFRobot SEN0193, TCRT5000, plus the L298N chip rather than a breakout module.
     - A generic "TT DC gear motor" still matched a bracket, which is why results stay labelled "closest match — check before ordering".
 - **Next Steps**: consider letting students mark a DigiKey match as wrong or pick from the top 3 results.
+
+---
+
+## 2026-12-07: Google/Gmail OAuth Sign-In, Frictionless Guest Mode & Private Sync Isolation
+
+- **Branch**: `feat/google-oauth-guest-mode`
+- **Deliverables Implemented**:
+  - **Google OAuth 2.0 Sign-In (`app/services/google_oauth.py`, `app/routers/auth.py`, `app/models/domain.py`, `app/database.py`, `app/services/auth.py`)**:
+    - Added `User.google_sub` + idempotent `init_db()` column migration, defaulted `AUTH_ENABLED` to `true`, and implemented `GET /api/auth/providers`, `GET /api/auth/google/login`, and `GET /api/auth/google/callback` with `HttpOnly` CSRF state validation and session cookies.
+  - **Guest Mode + Auto-Save on Sign-In (`app/routers/projects.py`, `app/models/schemas.py`, `app/static/js/app.js`)**:
+    - Guests can use Wally immediately without logging in via `POST /api/projects/discover`, `POST /api/projects/preview-plan` (zero DB writes), and `POST /api/projects/guest-chat`; signing in automatically persists any stashed guest build privately via `POST /api/projects/save-guest`.
+  - **Strict Project Sync Privacy & Pre-Signup Gmail Team Invites (`app/routers/projects.py`)**:
+    - Unauthenticated `GET /api/projects` now returns `[]` and private user projects return `401`/`403` to non-members so Sync only shows projects owned by or shared with the signed-in user.
+    - Inviting a teammate's Gmail (`POST /api/projects/{id}/members`) before they have signed in creates a placeholder account with auto-assigned steps and automatically links their real name and `google_sub` when they sign in with Google.
+  - **Bottom-Left Save Warning & Semantic Google Buttons (`app/templates/index.html`, `app/static/css/style.css`, `app/static/js/app.js`)**:
+    - Added `#guest-save-warning` (`"Not signed in — builds won't save"` -> switches to `"Unsaved build — sign in to save"` once a guest generates a plan), `#btn-google-signin`, and `#btn-modal-google-signin` (`?v=19`, zero `<div>` tags).
+- **Verification**:
+  - Added `tests/backend/test_google_oauth_guest.py` and `test_google_oauth_and_guest_warning_ui_elements` in `tests/frontend/test_slice3_ui.py`.
+  - Verified `node --check app/static/js/app.js` and full pytest suite: **149/149 passed in 6.99s**.

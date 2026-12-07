@@ -77,11 +77,15 @@ def init_db():
     table_names = set(inspector.get_table_names())
     if "users" in table_names:
         user_cols = {col["name"] for col in inspector.get_columns("users")}
+        user_migrations = []
         if "password_hash" not in user_cols:
+            user_migrations.append("ALTER TABLE users ADD COLUMN password_hash VARCHAR(255)")
+        if "google_sub" not in user_cols:
+            user_migrations.append("ALTER TABLE users ADD COLUMN google_sub VARCHAR(255)")
+        if user_migrations:
             with engine.begin() as conn:
-                conn.execute(
-                    text("ALTER TABLE users ADD COLUMN password_hash VARCHAR(255)")
-                )
+                for ddl in user_migrations:
+                    conn.execute(text(ddl))
 
     if "projects" in table_names:
         project_cols = {col["name"] for col in inspector.get_columns("projects")}

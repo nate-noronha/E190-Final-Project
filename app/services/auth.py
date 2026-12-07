@@ -106,16 +106,16 @@ def verify_session_token(token: Optional[str]) -> Optional[int]:
 # ---------------------------------------------------------------------------
 # Auth toggle
 # ---------------------------------------------------------------------------
-# Sign-in is temporarily OFF by default (class demo). While off, every request
-# acts as one shared demo Student account, so projects/chat work with no login.
-# Set AUTH_ENABLED=true to restore private accounts; no other change is needed.
+# Sign-in defaults ON (`AUTH_ENABLED=true`) for private projects & Google OAuth,
+# while still allowing guest browsing & plan previews without logging in first.
+# Set AUTH_ENABLED=false to share one demo Student account cleanly.
 
 DEMO_USER_EMAIL = "demo-student@wally.local"
 DEMO_USER_NAME = "Demo Student"
 
 
 def is_auth_enabled() -> bool:
-    return os.getenv("AUTH_ENABLED", "false").strip().lower() in {"1", "true", "yes", "on"}
+    return os.getenv("AUTH_ENABLED", "true").strip().lower() in {"1", "true", "yes", "on"}
 
 
 def get_or_create_demo_user(session: Session) -> User:
