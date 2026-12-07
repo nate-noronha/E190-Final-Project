@@ -94,9 +94,13 @@
         <span id="topbar-project-title" class="topbar-project-title">New Project</span>
       </section>
 
-      <nav id="workspace-mode-nav" class="workspace-mode-nav" aria-label="Workspace View Mode" hidden>
-        <button type="button" id="btn-mode-plan" class="mode-toggle-btn active" data-mode="plan" aria-pressed="true">Plan Overview</button>
-        <button type="button" id="btn-mode-build" class="mode-toggle-btn" data-mode="build" aria-pressed="false">Step-by-Step Build</button>
+      <nav id="workspace-mode-nav" class="workspace-mode-nav stage-tracker" aria-label="Project progress">
+        <ol class="stage-tracker-list">
+          <li class="stage-item" data-stage="welcome"><span class="stage-pill"><span class="stage-num" aria-hidden="true">1</span>Describe</span></li>
+          <li class="stage-item" data-stage="discovery"><span class="stage-pill"><span class="stage-num" aria-hidden="true">2</span>Questions</span></li>
+          <li class="stage-item" data-stage="plan"><button type="button" id="btn-mode-plan" class="stage-pill mode-toggle-btn" data-mode="plan" disabled><span class="stage-num" aria-hidden="true">3</span>Plan</button></li>
+          <li class="stage-item" data-stage="build"><button type="button" id="btn-mode-build" class="stage-pill mode-toggle-btn" data-mode="build" disabled><span class="stage-num" aria-hidden="true">4</span>Build</button></li>
+        </ol>
       </nav>
 
       <section class="topbar-right">

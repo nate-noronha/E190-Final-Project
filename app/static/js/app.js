@@ -32,7 +32,6 @@
   const btnCloseRightDrawer = document.getElementById("btn-close-right-drawer");
 
   const welcomeHero = document.getElementById("welcome-hero");
-  const starterChips = document.querySelectorAll(".starter-chip");
 
   // Subsystems & Copilot Form
   const subsystemBtns = document.querySelectorAll(".subsystem-btn");
@@ -548,19 +547,6 @@
     if (e.target.closest("button, a, li")) {
       closeSidebarOnMobile();
     }
-  });
-
-  // Starter Chips in Watts Welcome Hero
-  starterChips.forEach((chip) => {
-    chip.addEventListener("click", () => {
-      const title = chip.dataset.starterTitle || "";
-      const desc = chip.dataset.starterDesc || "";
-      if (topbarProjectTitle && title) topbarProjectTitle.textContent = title;
-      if (chatInput) {
-        chatInput.value = `${title}: ${desc}`;
-        chatInput.focus();
-      }
-    });
   });
 
   /* ==========================================================================
@@ -1357,22 +1343,45 @@
     }
   }
 
+  /* Stage tracker: Describe -> Questions -> Plan -> Build. Plan/Build are
+     clickable once a plan with steps exists; earlier stages are status only. */
+  const STAGE_ORDER = ["welcome", "discovery", "plan", "build"];
+  function updateStageTracker(stage, hasSteps) {
+    if (!workspaceModeNav) return;
+    const currentIdx = STAGE_ORDER.indexOf(stage);
+    workspaceModeNav.querySelectorAll(".stage-item").forEach((item) => {
+      const idx = STAGE_ORDER.indexOf(item.dataset.stage);
+      const isCurrent = idx === currentIdx;
+      // Plan counts as done while building; Build is never "done" until all steps are.
+      const isDone = idx < currentIdx || (hasSteps && item.dataset.stage === "plan" && stage === "build");
+      item.classList.toggle("is-current", isCurrent);
+      item.classList.toggle("is-done", isDone && !isCurrent);
+      const pill = item.querySelector(".stage-pill");
+      if (pill) {
+        if (isCurrent) pill.setAttribute("aria-current", "step");
+        else pill.removeAttribute("aria-current");
+      }
+      const num = item.querySelector(".stage-num");
+      if (num) num.textContent = isDone && !isCurrent ? "\u2713" : String(idx + 1);
+    });
+    if (btnModePlan) btnModePlan.disabled = !hasSteps;
+    if (btnModeBuild) btnModeBuild.disabled = !hasSteps;
+  }
+
+  updateStageTracker("welcome", false);
+
   function setWorkspaceStage(stage) {
     workspaceStage = stage;
     const hasSteps = Array.isArray(cachedSteps) && cachedSteps.length > 0;
 
     toggleElementVisible(welcomeHero, stage === "welcome");
-    toggleElementVisible(workspaceModeNav, (stage === "plan" || stage === "build") && hasSteps);
+    updateStageTracker(stage, hasSteps);
     toggleElementVisible(discoveryStage, stage === "discovery");
     toggleElementVisible(planOverviewSection, stage === "plan");
     toggleElementVisible(manufacturingFlowSection, stage === "plan");
     toggleElementVisible(buildModeSection, stage === "build");
 
     if (stage === "plan") {
-      btnModePlan?.classList.add("active");
-      btnModePlan?.setAttribute("aria-pressed", "true");
-      btnModeBuild?.classList.remove("active");
-      btnModeBuild?.setAttribute("aria-pressed", "false");
       if (chatStatusBadge) chatStatusBadge.textContent = "[STATUS: READY]";
       if (chatInput) {
         chatInput.placeholder = "Ask anything about your build plan or compare alternatives...";
@@ -1381,10 +1390,6 @@
         chatActionStatus.textContent = "Plan overview ready • Switch to Step-by-Step Build or ask a question.";
       }
     } else if (stage === "build") {
-      btnModeBuild?.classList.add("active");
-      btnModeBuild?.setAttribute("aria-pressed", "true");
-      btnModePlan?.classList.remove("active");
-      btnModePlan?.setAttribute("aria-pressed", "false");
       renderBuildModeStep();
     } else if (stage === "discovery") {
       if (chatStatusBadge) chatStatusBadge.textContent = "[STAGE: DISCOVERY]";
