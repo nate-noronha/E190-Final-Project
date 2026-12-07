@@ -8,6 +8,7 @@ variables at call time (never hardcoded, never read at module import).
 from __future__ import annotations
 
 import os
+import re
 import time
 from typing import Any, Callable, Optional
 
@@ -31,6 +32,42 @@ _PINOUT_PARAM_HINTS = (
     "memory",
     "current - output",
 )
+
+
+_VERSION_TOKEN_RE = re.compile(r"\bv?\d+(\.\d+)+\b|\bv\d+\b", re.IGNORECASE)
+_PAREN_RE = re.compile(r"\([^)]*\)")
+
+
+def keyword_candidates(part_name: str, max_candidates: int = 3) -> list[str]:
+    """Return de-duplicated search keywords, most specific first.
+
+    1. The name as written.
+    2. The name with "or X" / "/X" alternatives, parentheticals and version
+       tokens like "v1.2" removed.
+    3. Its core noun phrase: up to the first "and"/"with"/"for", max 4 words.
+    """
+    original = " ".join(str(part_name or "").split())
+    if not original:
+        return []
+    # "ESP8266 or ESP32 Wi-Fi Board" -> "ESP8266 Wi-Fi Board"; "A/B Cable" -> "A Cable"
+    simplified = re.sub(r"\s+or\s+\S+", "", original, flags=re.IGNORECASE)
+    simplified = re.sub(r"(\S+?)/\S+", r"\1", simplified)
+    simplified = _PAREN_RE.sub(" ", simplified)
+    simplified = _VERSION_TOKEN_RE.sub(" ", simplified)
+    simplified = " ".join(simplified.split()).strip(" -,")
+    # Core noun phrase: stop at the first joining word, then cap at 4 words.
+    short_words: list[str] = []
+    for word in simplified.split():
+        if word.lower() in {"and", "with", "for", "&", "+"}:
+            break
+        short_words.append(word)
+    short = " ".join(short_words[:4])
+
+    out: list[str] = []
+    for cand in (original, simplified, short):
+        if cand and cand.lower() not in {c.lower() for c in out}:
+            out.append(cand)
+    return out[:max_candidates]
 
 
 class DigiKeyServiceError(Exception):
@@ -210,6 +247,20 @@ class DigiKeyService:
         return self._cached_token
 
     def search_part(self, keyword: str) -> Optional[dict[str, Any]]:
+        """Search DigiKey for a BOM part name, retrying with simpler keywords.
+
+        LLM-generated part names are often too specific for DigiKey's keyword
+        search (e.g. "Capacitive Soil Moisture Sensor v1.2" returns nothing
+        while "Capacitive Soil Moisture Sensor" does), so fall back through
+        progressively simpler candidates until one matches.
+        """
+        for candidate in keyword_candidates(keyword):
+            match = self._search_keyword(candidate)
+            if match:
+                return match
+        return None
+
+    def _search_keyword(self, keyword: str) -> Optional[dict[str, Any]]:
         """Search DigiKey v4 Keyword endpoint and return normalized component metadata."""
         client_id, client_secret = self.get_credentials()
         if not client_id or not client_secret:

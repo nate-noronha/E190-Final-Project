@@ -336,3 +336,18 @@ def test_init_db_idempotent_phase7_bom_columns_migration(tmp_path, monkeypatch):
     ):
         assert expected in cols
     reset_engine()
+
+
+def test_digikey_keyword_candidates_simplify_llm_part_names():
+    """LLM part names fall back to simpler DigiKey keywords, most specific first."""
+    from app.integrations.digikey import keyword_candidates
+
+    assert keyword_candidates("Capacitive Soil Moisture Sensor v1.2") == [
+        "Capacitive Soil Moisture Sensor v1.2",
+        "Capacitive Soil Moisture Sensor",
+    ]
+    assert keyword_candidates("ESP8266 or ESP32 Wi-Fi Microcontroller")[1] == "ESP8266 Wi-Fi Microcontroller"
+    assert keyword_candidates("TMC2209 (SilentStepStick) Driver")[1] == "TMC2209 Driver"
+    assert keyword_candidates("Micro-USB or USB-C Cable and Wall Power Adapter")[-1] == "Micro-USB Cable"
+    assert keyword_candidates("Jumper wires") == ["Jumper wires"]
+    assert keyword_candidates("") == []
