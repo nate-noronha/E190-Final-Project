@@ -8,8 +8,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Righteous&family=Lexend:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/css/style.css?v=16">
-  <script src="/static/js/app.js?v=16" defer></script>
+  <link rel="stylesheet" href="/static/css/style.css?v=17">
+  <script src="/static/js/app.js?v=17" defer></script>
 </head>
 <body class="app-shell">
 
@@ -127,6 +127,13 @@
         <p class="hero-welcome">Welcome to</p>
         <p class="hero-wordmark" aria-hidden="true">MAKE</p>
         <span class="watts-eyebrow-pill">Claremont Colleges &bull; Shop Co-Pilot</span>
+        <figure class="wally-greeting">
+          <img class="wally-card wally-card--md" src="/static/img/wally/wave.webp" alt="Wally, a cartoon block with a tool belt, waving hello" width="196" height="196">
+          <figcaption class="wally-bubble">
+            <strong>Hi, I&rsquo;m Wally!</strong> Tell me what you want to build and I&rsquo;ll help you plan it, one step at a time.
+            <button type="button" id="btn-meet-wally" class="btn-meet-wally">Meet Wally</button>
+          </figcaption>
+        </figure>
         <h2 class="watts-hero-heading">Ready when you are.</h2>
         <p class="watts-hero-sub">Describe your hardware prototype below &mdash; Wally will ask a few clarifying questions to zero in on your vision before building your step-by-step plan.</p>
 
@@ -153,10 +160,15 @@
           <span class="stage-eyebrow">[A FEW QUICK QUESTIONS]</span>
           <h2 id="discovery-project-title" class="discovery-title">Refine Your Project Vision</h2>
           <p id="discovery-vision-summary" class="discovery-summary"></p>
+          <figure class="wally-aside">
+            <img class="wally-card wally-card--sm" src="/static/img/wally/idea.webp" alt="" width="196" height="196">
+            <figcaption class="wally-bubble wally-bubble--compact">A few quick questions so I don&rsquo;t have to guess. Not sure? Press &ldquo;I don&rsquo;t know&rdquo; and I&rsquo;ll pick a sensible default.</figcaption>
+          </figure>
         </header>
 
         <aside id="discovery-alert-box" class="stark-alert-box" role="alert" hidden>
           <header class="alert-header">
+            <img class="wally-card wally-card--xs" src="/static/img/wally/shrug.webp" alt="" width="196" height="196">
             <span class="alert-icon" aria-hidden="true">&#9888;</span>
             <strong class="alert-title" id="discovery-alert-title">Couldn&rsquo;t build your plan</strong>
           </header>
@@ -185,6 +197,10 @@
         <article class="plan-summary-card">
           <header class="plan-summary-header">
             <span class="stage-eyebrow">[PLAN OVERVIEW]</span>
+            <figure class="wally-aside">
+              <img class="wally-card wally-card--sm" src="/static/img/wally/thumbs-up.webp" alt="" width="196" height="196">
+              <figcaption class="wally-bubble wally-bubble--compact">Here&rsquo;s your plan! Look it over, then start the build whenever you&rsquo;re ready.</figcaption>
+            </figure>
           </header>
           <h2 id="plan-overview-title" class="plan-overview-title"></h2>
           <p id="plan-summary-text" class="plan-summary-text"></p>
@@ -287,6 +303,7 @@
           </aside>
 
           <aside id="build-complete-banner" class="build-complete-banner" role="status" hidden>
+            <img class="wally-card wally-card--sm" src="/static/img/wally/joy.webp" alt="Wally jumping for joy" width="196" height="196">
             <strong>&#10003; Every step is done &mdash; nice work!</strong>
             <p class="build-complete-text">Before you call it finished, run a final check and save a record of what you built.</p>
             <menu class="build-complete-actions">
@@ -321,6 +338,7 @@
         <!-- Honest Alert Box for Chat Failures -->
         <aside class="stark-alert-box chat-alert-box" id="chat-alert-box" role="alert" hidden>
           <header class="alert-header">
+            <img class="wally-card wally-card--xs" src="/static/img/wally/shrug.webp" alt="" width="196" height="196">
             <span class="alert-icon" aria-hidden="true">&#9888;</span>
             <strong class="alert-title" id="chat-alert-title">Wally couldn&rsquo;t answer</strong>
           </header>
@@ -773,6 +791,29 @@
   </aside>
 
   <!-- NATIVE AUTHENTICATION MODAL (ZERO DIVS) -->
+  <!-- MEET WALLY INTRO (first visit; reopen with "Meet Wally") -->
+  <dialog id="wally-intro-modal" class="stark-dialog wally-intro-dialog" aria-labelledby="wally-intro-title">
+    <form method="dialog" class="dialog-form wally-intro-form">
+      <figure class="wally-intro-figure">
+        <img class="wally-card wally-card--lg" src="/static/img/wally/wave.webp" alt="Wally, a cartoon block with a tool belt, waving hello" width="196" height="196">
+      </figure>
+      <section class="wally-bubble wally-intro-bubble" aria-labelledby="wally-intro-title">
+        <h2 id="wally-intro-title" class="wally-intro-title">Hi, I&rsquo;m Wally!</h2>
+        <p>I&rsquo;m your build buddy for the Claremont Colleges shops and makerspaces. Tell me what you want to make, and I&rsquo;ll:</p>
+        <ul class="wally-intro-list">
+          <li>Ask a few quick questions so I don&rsquo;t have to guess</li>
+          <li>Turn your idea into a step-by-step build plan and parts list</li>
+          <li>Flag safety checks and which campus shop has the tools you need</li>
+          <li>Stick around in chat to answer questions while you build</li>
+        </ul>
+        <p class="wally-intro-note">I&rsquo;m an AI helper, so double-check anything safety-critical with a shop steward.</p>
+      </section>
+      <menu class="wally-intro-actions">
+        <button type="submit" id="btn-wally-intro-start" class="btn-action-primary" autofocus>Let&rsquo;s build &rarr;</button>
+      </menu>
+    </form>
+  </dialog>
+
   <dialog id="auth-modal" class="stark-dialog auth-dialog" aria-labelledby="auth-modal-title">
     <form id="auth-form" class="dialog-form" onsubmit="return false;">
       <header class="auth-modal-header">

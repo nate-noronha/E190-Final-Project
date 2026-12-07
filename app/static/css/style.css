@@ -46,6 +46,8 @@
   --make-danger-deep: #C62B29;
   --make-blue: #228BE6;
   --make-purple: #8B4AB6;
+  /* Paper color sampled from the Wally character sheet so his cards blend in. */
+  --wally-paper: #F4F3EA;
 
   /* Legacy aliases kept so older selectors still resolve */
   --watts-orange: var(--make-gold);
@@ -4195,4 +4197,236 @@ button.stage-pill:disabled {
     height: 100vh;
     overflow-y: auto;
   }
+}
+
+
+/* ==========================================================================
+   WALLY MASCOT
+   Poses are cropped from the hand-drawn character sheet and shown as paper
+   "sketch cards" so the cream background reads as intentional.
+   ========================================================================== */
+.wally-card {
+  display: block;
+  flex-shrink: 0;
+  height: auto;
+  background-color: var(--wally-paper);
+  border-radius: var(--radius-md);
+  object-fit: contain;
+  box-shadow: var(--shadow-card);
+}
+
+.wally-card--xs { width: 56px; border-radius: var(--radius-sm); }
+.wally-card--sm { width: 96px; }
+.wally-card--md { width: 136px; }
+.wally-card--lg { width: min(100%, 200px); }
+
+.wally-greeting,
+.wally-aside {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  margin: 0;
+}
+
+.wally-greeting {
+  margin: 0.5rem 0 1.25rem;
+}
+
+.wally-aside {
+  margin-top: 0.75rem;
+}
+
+/* Speech bubble with a small tail pointing back at Wally. */
+.wally-bubble {
+  position: relative;
+  padding: 0.75rem 0.95rem;
+  border-radius: var(--radius-md);
+  background-color: var(--make-surface-100);
+  border: 1px solid var(--make-surface-300);
+  color: var(--make-text);
+  font-family: var(--font-sans);
+  font-size: 0.92rem;
+  line-height: 1.45;
+  text-align: left;
+}
+
+.wally-bubble::before {
+  content: "";
+  position: absolute;
+  left: -7px;
+  top: 50%;
+  width: 12px;
+  height: 12px;
+  background-color: var(--make-surface-100);
+  border-left: 1px solid var(--make-surface-300);
+  border-bottom: 1px solid var(--make-surface-300);
+  transform: translateY(-50%) rotate(45deg);
+}
+
+.wally-bubble--compact {
+  font-size: 0.85rem;
+  color: var(--make-soft);
+}
+
+.wally-bubble strong {
+  color: var(--make-text-strong);
+}
+
+.btn-meet-wally {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--min-touch-target);
+  margin-left: 0.35rem;
+  padding: 0 0.25rem;
+  border: none;
+  background: none;
+  color: var(--make-soft);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.btn-meet-wally:hover,
+.btn-meet-wally:focus-visible {
+  color: var(--make-text);
+}
+
+/* Intro dialog */
+.wally-intro-dialog {
+  width: min(92vw, 30rem);
+}
+
+.wally-intro-form {
+  align-items: stretch;
+}
+
+.wally-intro-figure {
+  display: flex;
+  justify-content: center;
+  margin: 0;
+}
+
+.wally-intro-bubble::before {
+  left: 50%;
+  top: -7px;
+  transform: translateX(-50%) rotate(135deg);
+}
+
+.wally-intro-title {
+  margin: 0 0 0.4rem;
+  font-family: var(--font-title);
+  font-size: 1.5rem;
+  font-weight: 400;
+  color: var(--make-text-strong);
+}
+
+.wally-intro-bubble p {
+  margin: 0 0 0.5rem;
+}
+
+.wally-intro-list {
+  margin: 0 0 0.6rem;
+  padding-left: 1.15rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.wally-intro-note {
+  font-size: 0.8rem;
+  color: var(--make-muted);
+}
+
+.wally-intro-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.wally-intro-actions .btn-action-primary {
+  width: auto;
+  min-height: var(--min-touch-target);
+  padding: 0.55rem 1.2rem;
+}
+
+/* Loader pose (replaces the spinner) with a gentle bob */
+.thinking-wally {
+  animation: wally-bob 1.6s ease-in-out infinite;
+}
+
+.thinking-loader--block .thinking-wally { width: 150px; }
+.thinking-loader--inline .thinking-wally { width: 60px; border-radius: var(--radius-sm); }
+
+@keyframes wally-bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-5px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .thinking-wally { animation: none; }
+}
+
+/* Chat avatar on Wally's messages */
+.chat-avatar {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background-color: var(--wally-paper);
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.chat-model .chat-meta {
+  justify-content: flex-start;
+  gap: 0.5rem;
+}
+
+.chat-model .chat-meta .chat-time {
+  margin-left: auto;
+}
+
+.welcome-hero .wally-greeting {
+  max-width: 34rem;
+}
+
+/* Alerts and build-complete banner */
+.alert-header .wally-card--xs {
+  margin-right: 0.25rem;
+}
+
+.build-complete-banner .wally-card--sm {
+  align-self: center;
+}
+
+/* Phone width: stack Wally above his speech bubble */
+@media (max-width: 560px) {
+  .wally-greeting,
+  .wally-aside {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .wally-greeting .wally-bubble::before,
+  .wally-aside .wally-bubble::before {
+    left: 1.5rem;
+    top: -7px;
+    transform: rotate(135deg);
+  }
+
+  /* The hero is centered, so center Wally and point the tail up at him. */
+  .welcome-hero .wally-greeting {
+    align-items: center;
+  }
+
+  .welcome-hero .wally-greeting .wally-bubble::before {
+    left: 50%;
+    transform: translateX(-50%) rotate(135deg);
+  }
+
+  .wally-card--md { width: 120px; }
+  .wally-card--sm { width: 80px; }
 }
