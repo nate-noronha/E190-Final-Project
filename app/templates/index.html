@@ -104,8 +104,9 @@
       </nav>
 
       <section class="topbar-right">
-        <button type="button" id="btn-toggle-right-drawer" class="btn-drawer-toggle" aria-expanded="false" aria-controls="right-tools-drawer">
-          <span class="drawer-toggle-label">Subsystems &amp; Shop Tools</span>
+        <button type="button" id="btn-toggle-right-drawer" class="btn-drawer-toggle" aria-expanded="false" aria-controls="right-tools-drawer" aria-label="Subsystems &amp; Shop Tools">
+          <span class="drawer-toggle-label" aria-hidden="true">Subsystems &amp; Shop Tools</span>
+          <span class="drawer-toggle-label-short" aria-hidden="true">Tools</span>
         </button>
       </section>
     </header>
@@ -359,19 +360,19 @@
 
     <!-- PRIMARY ARCHITECTURAL NAVIGATION TABS -->
     <nav class="primary-nav" aria-label="Primary Navigation Tabs">
-      <ul class="nav-tabs-list">
-        <li class="nav-item">
-          <button type="button" class="nav-tab active" data-tab="tab-copilot" id="btn-tab-copilot" aria-controls="tab-copilot" aria-selected="true">
+      <ul class="nav-tabs-list" role="tablist" aria-label="Shop tool sections">
+        <li class="nav-item" role="presentation">
+          <button type="button" class="nav-tab active" data-tab="tab-copilot" id="btn-tab-copilot" role="tab" aria-controls="tab-copilot" aria-selected="true">
             <span class="tab-order">I.</span> PROJECT CO-PILOT
           </button>
         </li>
-        <li class="nav-item">
-          <button type="button" class="nav-tab" data-tab="tab-stockroom" id="btn-tab-stockroom" aria-controls="tab-stockroom" aria-selected="false">
+        <li class="nav-item" role="presentation">
+          <button type="button" class="nav-tab" data-tab="tab-stockroom" id="btn-tab-stockroom" role="tab" tabindex="-1" aria-controls="tab-stockroom" aria-selected="false">
             <span class="tab-order">II.</span> CAMPUS STOCKROOM
           </button>
         </li>
-        <li class="nav-item">
-          <button type="button" class="nav-tab" data-tab="tab-cad" id="btn-tab-cad" aria-controls="tab-cad" aria-selected="false">
+        <li class="nav-item" role="presentation">
+          <button type="button" class="nav-tab" data-tab="tab-cad" id="btn-tab-cad" role="tab" tabindex="-1" aria-controls="tab-cad" aria-selected="false">
             <span class="tab-order">III.</span> 3D CAD PREVIEW
           </button>
         </li>
@@ -381,7 +382,7 @@
     <!-- ================================================================= -->
     <!-- TAB 1: PROJECT CO-PILOT (SUBSYSTEM FILTER & BOM TABLE)           -->
     <!-- ================================================================= -->
-    <section id="tab-copilot" class="view-panel active" aria-labelledby="btn-tab-copilot">
+    <section id="tab-copilot" role="tabpanel" class="view-panel active" aria-labelledby="btn-tab-copilot">
       <header class="panel-header">
         <span class="panel-order-tag">[MODULE: SUBSYSTEMS &amp; BOM AUDIT]</span>
         <h2 class="panel-title">PROJECT CO-PILOT &bull; SUBSYSTEMS &amp; BOM</h2>
@@ -534,7 +535,7 @@
     <!-- ================================================================= -->
     <!-- TAB 2: CAMPUS STOCKROOM (INVENTORY BROWSER)                      -->
     <!-- ================================================================= -->
-    <section id="tab-stockroom" class="view-panel" aria-labelledby="btn-tab-stockroom" hidden>
+    <section id="tab-stockroom" role="tabpanel" class="view-panel" aria-labelledby="btn-tab-stockroom" hidden>
       <header class="panel-header">
         <span class="panel-order-tag">[MODULE: PHYSICAL RESOURCE INVENTORY]</span>
         <h2 class="panel-title">CAMPUS STOCKROOM &bull; SHELF CATALOG</h2>
@@ -712,7 +713,7 @@
     <!-- ================================================================= -->
     <!-- TAB 3: 3D CAD PREVIEW (CLASSMATE TOOL INTEGRATION HARNESS)       -->
     <!-- ================================================================= -->
-    <section id="tab-cad" class="view-panel" aria-labelledby="btn-tab-cad" hidden>
+    <section id="tab-cad" role="tabpanel" class="view-panel" aria-labelledby="btn-tab-cad" hidden>
       <header class="panel-header">
         <span class="panel-order-tag">[COMING SOON &bull; CLASSMATE INTEGRATION]</span>
         <h2 class="panel-title">3D CAD PREVIEW</h2>

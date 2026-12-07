@@ -313,6 +313,8 @@ select:focus-visible {
 }
 
 .btn-sync-projects {
+  min-height: var(--min-touch-target);
+  min-width: var(--min-touch-target);
   font-family: var(--font-sans);
   font-size: 0.72rem;
   font-weight: 800;
@@ -496,6 +498,10 @@ select:focus-visible {
 }
 
 .footer-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--min-touch-target);
+  padding: 0 0.35rem;
   font-family: var(--font-sans);
   font-size: 0.72rem;
   font-weight: 700;
@@ -611,6 +617,10 @@ select:focus-visible {
   cursor: pointer;
   box-shadow: var(--shadow-small);
   transition: all 0.15s ease;
+}
+
+.drawer-toggle-label-short {
+  display: none;
 }
 
 .btn-drawer-toggle:hover,
@@ -3654,6 +3664,14 @@ button.stage-pill:disabled {
   .btn-drawer-toggle {
     padding: 0.4rem 0.7rem;
     font-size: 0.78rem;
+  }
+
+  .drawer-toggle-label {
+    display: none;
+  }
+
+  .drawer-toggle-label-short {
+    display: inline;
   }
 
   .center-response-frame {

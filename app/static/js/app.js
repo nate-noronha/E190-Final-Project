@@ -773,6 +773,7 @@
       const isTarget = tab.dataset.tab === targetTabId;
       tab.classList.toggle("active", isTarget);
       tab.setAttribute("aria-selected", isTarget ? "true" : "false");
+      tab.tabIndex = isTarget ? 0 : -1;
     });
 
     viewPanels.forEach((panel) => {
@@ -791,10 +792,23 @@
     }
   }
 
-  navTabs.forEach((tab) => {
+  navTabs.forEach((tab, idx) => {
     tab.addEventListener("click", () => {
       const targetId = tab.dataset.tab;
       switchTab(targetId);
+    });
+    // WAI-ARIA tabs pattern: arrows/Home/End move between tabs.
+    tab.addEventListener("keydown", (e) => {
+      const tabs = Array.from(navTabs);
+      let next = null;
+      if (e.key === "ArrowRight" || e.key === "ArrowDown") next = tabs[(idx + 1) % tabs.length];
+      else if (e.key === "ArrowLeft" || e.key === "ArrowUp") next = tabs[(idx - 1 + tabs.length) % tabs.length];
+      else if (e.key === "Home") next = tabs[0];
+      else if (e.key === "End") next = tabs[tabs.length - 1];
+      if (!next) return;
+      e.preventDefault();
+      switchTab(next.dataset.tab);
+      next.focus();
     });
   });
 
@@ -3811,9 +3825,22 @@
     }
   });
 
+  // Escape closes the top-most transient layer: popover, then tools drawer,
+  // then the overlay sidebar on small screens. Native <dialog>s handle their own.
   document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && highlightPopover && !highlightPopover.hidden) {
+    if (e.key !== "Escape" || document.querySelector("dialog[open]")) return;
+    if (highlightPopover && !highlightPopover.hidden) {
       hideHighlightPopover();
+      return;
+    }
+    if (rightToolsDrawer && !rightToolsDrawer.classList.contains("is-collapsed")) {
+      setRightDrawerOpen(false);
+      btnToggleRightDrawer?.focus();
+      return;
+    }
+    if (window.innerWidth < 960 && projectsSidebar && !projectsSidebar.classList.contains("is-collapsed")) {
+      setSidebarOpen(false);
+      btnToggleSidebar?.focus();
     }
   });
 
