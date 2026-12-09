@@ -3,6 +3,8 @@ Tests for Google/Gmail OAuth 2.0 Sign-In, Guest Mode previews/save, pre-signup G
 teammate invites, and strict private project sync isolation.
 """
 
+from types import SimpleNamespace
+from unittest.mock import MagicMock
 from urllib.parse import parse_qs, urlparse
 
 import httpx
@@ -322,3 +324,44 @@ def test_init_db_idempotent_google_sub_migration(tmp_path, monkeypatch):
     user_cols = {c["name"] for c in inspect(get_engine()).get_columns("users")}
     assert "google_sub" in user_cols
     reset_engine()
+
+
+def test_guest_chat_runs_real_gemini_prompt_builder_with_active_step(client):
+    """Regression: /guest-chat with real GeminiService.project_chat must not 500 on step fields."""
+    mock_client = MagicMock()
+    mock_client.models.generate_content.return_value = SimpleNamespace(
+        text="Check battery polarity before soldering XT60."
+    )
+    real_gemini = GeminiService(client=mock_client)
+    app.dependency_overrides[get_gemini_service] = lambda: real_gemini
+    try:
+        res = client.post(
+            "/api/projects/guest-chat",
+            json={
+                "title": "Custom Electric Skateboard",
+                "description": "Belt-driven dual-motor electric longboard",
+                "steps": [
+                    {
+                        "step_order": 1,
+                        "subsystem": "electrical",
+                        "title": "Wire 10S Li-Ion Pack",
+                        "instructions": "Solder XT60 connector to BMS output.",
+                        "facility": "ee_stockroom",
+                        "safety_level": "steward_sign_off_required",
+                        "requires_steward_signoff": True,
+                        "safety_notes": "Check battery polarity",
+                        "is_completed": False,
+                    }
+                ],
+                "active_step_order": 1,
+                "message": "What wire gauge should I use?",
+                "history": [],
+            },
+        )
+        assert res.status_code == 200
+        assert res.json()["reply"] == "Check battery polarity before soldering XT60."
+        sys_prompt = mock_client.models.generate_content.call_args.kwargs["config"].system_instruction
+        assert "[STEWARD SIGN-OFF REQUIRED]" in sys_prompt
+        assert "Check battery polarity" in sys_prompt
+    finally:
+        app.dependency_overrides.pop(get_gemini_service, None)
