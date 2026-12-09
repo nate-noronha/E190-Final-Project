@@ -274,6 +274,14 @@ This document records architectural decisions, test verification results, user i
      - *Wondered / Critiqued:* *"how do you handle safety with machine shop?"*; *"on phone can't see the full table"* (BOM); wanted *"some sort of home page which introduces the app"* and all its pages.
      - *Worked well:* *"Chatbot plan is pretty cool and concise/clear"* and *"Easy access to BOM."*
      - *Requested:* *"too much scrolling, less scrolling, use pages due to a lot of info dump (maybe overview plan, and add like a flow chart connected w/ checkmarks or '1/8 done'...)"* (addressed in **PR #14**, **PR #15**, **PR #20**, **PR #24**, and **PR #26**).
+  4. **Nathan's Handwritten Design Review Synthesis Notes** — ![Handwritten Design Review synthesis notes (Wally v2 blueprint)](process/design_review_notes_nathan.jpg)
+     - Captured immediately after the Design Review session and used directly to architect the 7-phase Wally v2 upgrade plan:
+       - Split output into **two modes** (`high level plan mode` + `step-by-step build mode`) to eliminate the *"wall of text -> issue"*, plus an interactive **block diagram** where clicking a block expands into the plan.
+       - Start with a **planning phase initially** where the chatbot asks questions so students describe their vision before generating a full plan.
+       - **Fork chat** inside the same context window to spin off questions in different fields (e.g., electrical vs. mechanical), plus **Visuals** and fixing the **Sync button** (per-user privacy / accounts).
+       - Fix UI overwhelm (*"UI confusing -> chat & steps / project brief confusing"*, *"chat bar goes away when scroll up"*, *"highlight to ask questions"*, *"lots of scrolling"*, *"overview option -> see current step -> next step"*, *"+ plus button does not work"*, *"right-side menu is confusing"*).
+       - Add **Group Project** coordination (organize who does which part, distribute work with AI, per-user option to check off completed steps, motivational **progress bar** + overview at top).
+       - Add **DigiKey API** (with automatic microcontroller **pinouts** from datasheets), **external reference links to guides**, **Bill of Materials**, live shop tooling, and explore CAD / exploded-view diagram integration (*"Ask Jay about exploded view / CAD diagram"*).
 
 - **What We Learned From Testing & Design Review**:
   1. **Too much upfront UI chrome:** Separate "Project Brief" toggles (which confused Steve with `[status: uncleared]`) and multi-form flows slowed students down. In **PR #10 (`dd53f12`)**, we simplified Wally into a single landing page with a chat-only entry flow and cleaner readable plan rendering.
@@ -388,6 +396,27 @@ This document records architectural decisions, test verification results, user i
 - **Verification**:
   - Added 3 backend tests in `tests/backend/test_phase6_group_projects.py` (`team_context` prompt injection, full invite/join-code/step-assign/member-remove/shared-Sync/`403`-outsider/`reset_engine()` lifecycle, and idempotent Phase 6 SQLite column migration) plus `test_phase6_group_projects_and_progress_bar_elements` in `tests/frontend/test_slice3_ui.py`.
   - Verified JavaScript syntax (`node --check app/static/js/app.js`) and full test suite: **120/120 passed in 5.86s**.
+
+---
+
+## 2026-12-02: Pod Feedback Session (Lecture 25 — Video, Portfolio Site & Live App)
+
+- **Pod Feedback Worksheets Collected**:
+  1. **Hunter** — ![Pod feedback worksheet — Hunter](process/pod_feedback_worksheet_1_hunter.jpg)
+     - *Watch the video:* Most effective: *"The extra guides and the walkthrough."* Most confusing: ***"Who is Wally???"***
+     - *Read the website:* After a first glance: *"5C students, website/chatbot assistant for makers"*; found the app easily (`Yes, easily`). Suggested edit: ***"Login just add support for google accounts."***
+     - *Try the app:* Main task: Yes; checked *"It broke or showed an error"* — ***"Step-by-step build button did nothing."***
+     - *Talk:* Liked database integration (*"Yeah, database integration is pretty cool."*). Most helpful change: ***"Stress-test the bot and make the safety stuff less aggressive. Some makers here are advanced and it refused a more advanced electrical project."***
+  2. **Ishita Raje** — ![Pod feedback worksheet — Ishita Raje](process/pod_feedback_worksheet_2_ishita_raje.jpg)
+     - *Watch the video:* Most effective: *"The example project is useful to see how the website asks follow-up questions, gives references to the makerspace, machine shop + stockroom."* Most confusing: *"At the end the BOM is on the right but initially on top. I was confused as to how we got to that point, explaining that would make it clearer in the video."*
+     - *Read the website:* Clear it is for students trying to build & prototype; found the app easily (`Yes, easily`). Liked showing the different prototypes and versions; suggested trimming down some of the longer wording.
+     - *Try the app:* Main task: Yes (*"yes the website is easy to use and prompting is understandable"*); checked *"A label or button was unclear"*. Confirmed the link to the makerspace, stockroom, and Eng Machine Shop was clear.
+- **What Changed Because of Pod Feedback**:
+  - **"Who is Wally???" (Hunter):** Added the **Meet Wally** mascot intro dialog (`Let's build ->`) and contextual Wally illustrations across the build stages in **PR #26 (`ec92f43`)**.
+  - **"Login just add support for google accounts" (Hunter):** Implemented **Google/Gmail OAuth 2.0 Sign-In**, pre-signup Gmail teammate invites, and guest mode with a bottom-left save warning in **PR #28 (`e535bc5`)**.
+  - **"Step-by-step build button did nothing" (Hunter) & unclear button/label (Ishita):** Fixed stage navigation, replaced confusing labels with a persistent 4-stage tracker (`Describe -> Questions -> Plan -> Build`), and verified every workflow button end-to-end in headless Chrome in **PR #24 (`3be5b01`)**.
+  - **Over-aggressive refusal on advanced electrical projects (Hunter):** Tuned adaptive `beginner` / `intermediate` / `advanced` calibration in discovery & planning (**PR #18 `5a40a8c`**) and kept shop safety as prominent non-blocking warnings rather than hard refusals so experienced builders aren't blocked.
+  - **Video & portfolio site polish (Ishita):** Clarified the BOM drawer walkthrough flow and noted concise copy trimming on `wally-site`.
 
 ---
 
