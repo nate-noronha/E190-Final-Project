@@ -4,6 +4,20 @@ This document records architectural decisions, test verification results, user i
 
 ---
 
+## User Discovery & Early Prototype Testing
+
+- **Who We Talked To & What They Told Us**:
+  - **Prospective 5C / HMC student builder (record player / speaker):** Wanted to build a physical project from scratch, scrolled through YouTube videos and Reddit searching for parts, didn't realize HMC's stockrooms already carried common hardware free for student projects, and got overwhelmed by the project scale:
+    > *"I wanted to build a record player or a speaker but it seemed like too tall of a task, and after some time I realized I could just buy one so I did that."*
+  - **Pitzer College student:** Typically pulls supplies from the Hive and didn't realize Harvey Mudd's Machine Shop and Makerspace existed or that they are open to non-Mudd 5C students.
+  - **Friend testing the paper sketch (RC car build walkthrough):** Liked having chat right next to step instructions, then pointed at empty space in the wireframe and asked: *"Which shop do I walk into? Do I buy these parts or does Mudd have them? What if a step uses the mill?"* That feedback cut the vague "simplified instructions" toggle and introduced named campus facilities (`Machine Shop`, `Wood Shop`, `EE Stockroom`, `Makerspace`) and a campus-versus-external Bill of Materials.
+- **Process Artifacts**:
+  - ![Paper sketch v1](process/paper_sketch_v1.png)
+  - ![Early web prototype v1](process/web_prototype_v1.png)
+  - ![Early steward safety gate v1](process/web_safety_gate_v1.png)
+
+---
+
 ## [Phase 0] Environment Setup & Multi-Agent Harmonization
 - **Date**: 2026-11-03
 - **Agents Involved**: Antigravity Lead Orchestrator
@@ -244,11 +258,36 @@ This document records architectural decisions, test verification results, user i
 
 ## 2026-11-18 to 2026-11-28: Design Review Reflections & Simplification (`#10`, `#11`)
 
+- **Design Review Worksheets Collected (Peer Review)**:
+  1. **Steve Wang** — ![Design review worksheet — Steve Wang](process/design_review_worksheet_1_steve_wang.jpg)
+     - *Tried:* "Let the bot teach me build a FPV drone." Main task: Yes; checked "Nowhere: it was smooth."
+     - *Stuck / Wondered:* Wondered *"What if the project is dangerous, potential risk?"*; found `[status: uncleared]` inside Project Brief confusing, and the bottom-left `+` button wasn't working.
+     - *Worked well:* *"The further instruction is clear after I prompt: give me step by step guide."*
+     - *Requested:* Add an interactive **project overview flowchart** on top and a **team mode** to distribute work to different people in a team (addressed in **PR #10**, **PR #11**, **PR #14**, **PR #15**, and **PR #20**).
+  2. **Reviewer 2 (unnamed worksheet)** — ![Design review worksheet — Reviewer 2](process/design_review_worksheet_2.jpg)
+     - *Tried:* "Make a project plan." Main task: Yes; checked "Hard to read or navigate."
+     - *Wondered / Critiqued:* *"Which steps it helps with beyond planning?"* Noted *"Very clear starting spot"* and *"First-time flow is clear, but lots of text."*
+     - *Worked well:* *"Visual BOM."*
+     - *Requested:* *"More visuals, block diagrams, less walls of text"* (addressed in **PR #14**, **PR #15**, **PR #24**, **PR #26**, and **PR #27**).
+  3. **William Ortega** — ![Design review worksheet — William Ortega](process/design_review_worksheet_3_william_ortega.jpg)
+     - *Tried:* "I asked it to make a drone." Main task: Yes; checked "Hard to read or navigate."
+     - *Wondered / Critiqued:* *"how do you handle safety with machine shop?"*; *"on phone can't see the full table"* (BOM); wanted *"some sort of home page which introduces the app"* and all its pages.
+     - *Worked well:* *"Chatbot plan is pretty cool and concise/clear"* and *"Easy access to BOM."*
+     - *Requested:* *"too much scrolling, less scrolling, use pages due to a lot of info dump (maybe overview plan, and add like a flow chart connected w/ checkmarks or '1/8 done'...)"* (addressed in **PR #14**, **PR #15**, **PR #20**, **PR #24**, and **PR #26**).
+  4. **Nathan's Handwritten Design Review Synthesis Notes** — ![Handwritten Design Review synthesis notes (Wally v2 blueprint)](process/design_review_notes_nathan.jpg)
+     - Captured immediately after the Design Review session and used directly to architect the 7-phase Wally v2 upgrade plan:
+       - Split output into **two modes** (`high level plan mode` + `step-by-step build mode`) to eliminate the *"wall of text -> issue"*, plus an interactive **block diagram** where clicking a block expands into the plan.
+       - Start with a **planning phase initially** where the chatbot asks questions so students describe their vision before generating a full plan.
+       - **Fork chat** inside the same context window to spin off questions in different fields (e.g., electrical vs. mechanical), plus **Visuals** and fixing the **Sync button** (per-user privacy / accounts).
+       - Fix UI overwhelm (*"UI confusing -> chat & steps / project brief confusing"*, *"chat bar goes away when scroll up"*, *"highlight to ask questions"*, *"lots of scrolling"*, *"overview option -> see current step -> next step"*, *"+ plus button does not work"*, *"right-side menu is confusing"*).
+       - Add **Group Project** coordination (organize who does which part, distribute work with AI, per-user option to check off completed steps, motivational **progress bar** + overview at top).
+       - Add **DigiKey API** (with automatic microcontroller **pinouts** from datasheets), **external reference links to guides**, **Bill of Materials**, live shop tooling, and explore CAD / exploded-view diagram integration (*"Ask Jay about exploded view / CAD diagram"*).
+
 - **What We Learned From Testing & Design Review**:
-  1. **Too much upfront UI chrome:** Separate "Project Brief" toggles and multi-form flows slowed students down. In **PR #10 (`dd53f12`)**, we simplified Wally into a single landing page with a chat-only entry flow and cleaner readable plan rendering.
+  1. **Too much upfront UI chrome:** Separate "Project Brief" toggles (which confused Steve with `[status: uncleared]`) and multi-form flows slowed students down. In **PR #10 (`dd53f12`)**, we simplified Wally into a single landing page with a chat-only entry flow and cleaner readable plan rendering.
   2. **Steward sign-off friction:** After reviewing how students actually prototype, forcing an artificial in-app Steward Sign-Off lock before students could mark steps complete added friction instead of value. In **PR #11 (`dd755d0`)**, we removed the Steward Sign-Off workflow so students can freely check off steps while keeping safety reminders clear (`87/87` tests passing).
   3. **Next-generation product realizations (Wally v2 Roadmap)**:
-     - Students need an **interactive discovery interview** first (Wally asks clarifying questions about constraints before generating a plan), followed by a **Plan Overview mode** (with a visual **Block Diagram** + **external reference guides**) and a focused **Step-by-Step Build Mode** (`Next Step` button + per-step Q&A).
+     - Students need an **interactive discovery interview** first (Wally asks clarifying questions about constraints before generating a plan), followed by a **Plan Overview mode** (with a visual **Block Diagram** + **external reference guides**) and a focused **Step-by-Step Build Mode** (`Next Step` button + per-step Q&A + `"N/M done"` progress tracking).
      - Students want **ChatGPT-style polish**: an always-visible chat bar when scrolling up, **Highlight-to-Ask** quoting, and **forkable chat paths** (e.g., branching an Electrical question thread vs. a Mechanical thread from the same step).
      - Clicking **Sync** currently exposes projects across all users &rarr; need **private user accounts/login** and **group project collaboration** (teammate section ownership + motivational progress bar).
      - Hardware guidance should pull **live HMC Makerspace (`https://make.hmc.edu/`) & Machine Shop (`https://sites.google.com/g.hmc.edu/hmc-machine-shop/home`)** stock/machines and **DigiKey API** pricing, availability, and datasheet pinouts for external parts.
@@ -357,6 +396,27 @@ This document records architectural decisions, test verification results, user i
 - **Verification**:
   - Added 3 backend tests in `tests/backend/test_phase6_group_projects.py` (`team_context` prompt injection, full invite/join-code/step-assign/member-remove/shared-Sync/`403`-outsider/`reset_engine()` lifecycle, and idempotent Phase 6 SQLite column migration) plus `test_phase6_group_projects_and_progress_bar_elements` in `tests/frontend/test_slice3_ui.py`.
   - Verified JavaScript syntax (`node --check app/static/js/app.js`) and full test suite: **120/120 passed in 5.86s**.
+
+---
+
+## 2026-12-02: Pod Feedback Session (Lecture 25 — Video, Portfolio Site & Live App)
+
+- **Pod Feedback Worksheets Collected**:
+  1. **Hunter** — ![Pod feedback worksheet — Hunter](process/pod_feedback_worksheet_1_hunter.jpg)
+     - *Watch the video:* Most effective: *"The extra guides and the walkthrough."* Most confusing: ***"Who is Wally???"***
+     - *Read the website:* After a first glance: *"5C students, website/chatbot assistant for makers"*; found the app easily (`Yes, easily`). Suggested edit: ***"Login just add support for google accounts."***
+     - *Try the app:* Main task: Yes; checked *"It broke or showed an error"* — ***"Step-by-step build button did nothing."***
+     - *Talk:* Liked database integration (*"Yeah, database integration is pretty cool."*). Most helpful change: ***"Stress-test the bot and make the safety stuff less aggressive. Some makers here are advanced and it refused a more advanced electrical project."***
+  2. **Ishita Raje** — ![Pod feedback worksheet — Ishita Raje](process/pod_feedback_worksheet_2_ishita_raje.jpg)
+     - *Watch the video:* Most effective: *"The example project is useful to see how the website asks follow-up questions, gives references to the makerspace, machine shop + stockroom."* Most confusing: *"At the end the BOM is on the right but initially on top. I was confused as to how we got to that point, explaining that would make it clearer in the video."*
+     - *Read the website:* Clear it is for students trying to build & prototype; found the app easily (`Yes, easily`). Liked showing the different prototypes and versions; suggested trimming down some of the longer wording.
+     - *Try the app:* Main task: Yes (*"yes the website is easy to use and prompting is understandable"*); checked *"A label or button was unclear"*. Confirmed the link to the makerspace, stockroom, and Eng Machine Shop was clear.
+- **What Changed Because of Pod Feedback**:
+  - **"Who is Wally???" (Hunter):** Added the **Meet Wally** mascot intro dialog (`Let's build ->`) and contextual Wally illustrations across the build stages in **PR #26 (`ec92f43`)**.
+  - **"Login just add support for google accounts" (Hunter):** Implemented **Google/Gmail OAuth 2.0 Sign-In**, pre-signup Gmail teammate invites, and guest mode with a bottom-left save warning in **PR #28 (`e535bc5`)**.
+  - **"Step-by-step build button did nothing" (Hunter) & unclear button/label (Ishita):** Fixed stage navigation, replaced confusing labels with a persistent 4-stage tracker (`Describe -> Questions -> Plan -> Build`), and verified every workflow button end-to-end in headless Chrome in **PR #24 (`3be5b01`)**.
+  - **Over-aggressive refusal on advanced electrical projects (Hunter):** Tuned adaptive `beginner` / `intermediate` / `advanced` calibration in discovery & planning (**PR #18 `5a40a8c`**) and kept shop safety as prominent non-blocking warnings rather than hard refusals so experienced builders aren't blocked.
+  - **Video & portfolio site polish (Ishita):** Clarified the BOM drawer walkthrough flow and noted concise copy trimming on `wally-site`.
 
 ---
 
@@ -473,6 +533,41 @@ This document records architectural decisions, test verification results, user i
     - Across two live plans, 6 of 7 external parts matched and 5 were the intended part: Arduino Nano A000005, ESP32-DevKitC-32E, DFRobot SEN0193, TCRT5000, plus the L298N chip rather than a breakout module.
     - A generic "TT DC gear motor" still matched a bracket, which is why results stay labelled "closest match — check before ordering".
 - **Next Steps**: consider letting students mark a DigiKey match as wrong or pick from the top 3 results.
+
+---
+
+## 2026-12-07: Demo Day Practice Feedback (Lecture 26)
+
+- **Summary Across 4 Practice Cards**:
+  - `4/4` visitors tried the app themselves, `4/4` could read the screen clearly, and `4/4` confirmed the QR code took them cleanly to the portfolio site; `3/4` reported the app worked live smoothly while `1/4` ran into a hiccup around sign-in and group collaboration.
+- **Feedback Cards Collected**:
+  1. **Christian** — ![Demo Day practice feedback card — Christian](process/demo_day_practice_card_1_christian.jpg)
+     - *In one sentence:* "A guided prototyping assistant at Mudd"
+     - *Live / Try / Screen / QR:* Yes / Yes / Yes / Yes
+     - *What landed:* "It worked smoothly I got to see everything"
+     - *Q&A:* "How specific can build instructions be? He answered well about Gemini API"
+     - *Fix for Demo Day:* "Allow all process buttons to be clickable to demo whole workflow"
+  2. **Ishita Raje** — ![Demo Day practice feedback card — Ishita Raje](process/demo_day_practice_card_2_ishita_raje.jpg)
+     - *In one sentence:* "Any 5C builder, beginner and advanced"
+     - *Live / Try / Screen / QR:* Yes / Yes / Yes / Yes
+     - *What landed:* "Worked well, I liked the chatbot page"
+     - *Q&A:* "Which API keys are used and why? Good explanation for Digikey API"
+     - *Fix for Demo Day:* "Cut down the one-minute spiel, add McMaster Carr API if there is one to have both mechanical and electronics support"
+  3. **William** — ![Demo Day practice feedback card — William](process/demo_day_practice_card_3_william.jpg)
+     - *In one sentence:* "For students with access to machine shop - make projects for portfolio"
+     - *Live / Try / Screen / QR:* Yes / Yes / Yes / Yes
+     - *What landed:* "Works well, has safety measures"
+     - *Q&A:* "There will be a way to sign in soon - in progress"
+     - *Fix for Demo Day:* "Have an easy way to access the dashboard, make the 'MAKE' clickable"
+  4. **Hunter Wilson** — ![Demo Day practice feedback card — Hunter Wilson](process/demo_day_practice_card_4_hunter_wilson.jpg)
+     - *In one sentence:* "Makerspace assistant"
+     - *Live / Try / Screen / QR:* With a hiccup / Yes / Yes / Yes
+     - *Where he got stuck:* "Group-thing and signin"
+     - *Q&A:* "When collab? Later was answer"
+     - *Fix for Demo Day:* "Fix logins and groups. Kinda buggy."
+- **What Changed Immediately After Demo Day Practice**:
+  - Prioritized William's and Hunter's #1 blocker right away in **PR #28** (`feat/google-oauth-guest-mode`: Google/Gmail OAuth sign-in, guest mode with bottom-left save warning so users don't lose work before logging in, strict private Sync isolation, and pre-signup Gmail teammate invites) and **PR #29** (`feat/forgot-password`: Forgot Password & email reset flow).
+  - Planned to trim the spoken intro pitch down to a tighter 1-minute script per Ishita's feedback; logged making the `MAKE` wordmark clickable to return to the dashboard (William), allowing stage-tracker tabs to jump freely during demos (Christian), and investigating mechanical hardware lookup (McMaster-Carr alongside DigiKey, Ishita) as post-course roadmap items.
 
 ---
 
