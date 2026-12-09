@@ -70,6 +70,43 @@ class AuthProvidersResponse(BaseModel):
     google_enabled: bool = False
 
 
+class ForgotPasswordRequest(BaseModel):
+    email: str
+
+    @field_validator("email")
+    @classmethod
+    def _non_empty_email(cls, value: str) -> str:
+        stripped = value.strip()
+        if not stripped:
+            raise ValueError("Email must not be blank")
+        return stripped
+
+
+class ForgotPasswordResponse(BaseModel):
+    status: str
+    message: str
+
+
+class ResetPasswordRequest(BaseModel):
+    token: str
+    new_password: str
+
+    @field_validator("token")
+    @classmethod
+    def _non_empty_token(cls, value: str) -> str:
+        stripped = value.strip()
+        if not stripped:
+            raise ValueError("Reset token must not be blank")
+        return stripped
+
+    @field_validator("new_password")
+    @classmethod
+    def _min_new_password_length(cls, value: str) -> str:
+        if len(value) < 6:
+            raise ValueError("Password must be at least 6 characters")
+        return value
+
+
 class HealthResponse(BaseModel):
     status: str
     database: str

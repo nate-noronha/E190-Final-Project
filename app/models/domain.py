@@ -21,6 +21,8 @@ class User(SQLModel, table=True):
     email: str = Field(unique=True, index=True, max_length=255)
     password_hash: Optional[str] = Field(default=None, max_length=255)
     google_sub: Optional[str] = Field(default=None, index=True, max_length=255)
+    reset_token_hash: Optional[str] = Field(default=None, index=True, max_length=128)
+    reset_token_expires_at: Optional[datetime] = Field(default=None)
     role: RoleEnum = Field(default=RoleEnum.STUDENT, index=True)
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 

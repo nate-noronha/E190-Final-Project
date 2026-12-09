@@ -4,8 +4,10 @@ Provides user registration, login, logout, and current-session inspection using
 HMAC-signed HttpOnly session cookies. Never calls any LLM.
 """
 
+import hashlib
 import hmac
 import secrets
+from datetime import datetime, timedelta, timezone
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
@@ -20,6 +22,9 @@ from app.models.schemas import (
     AuthProvidersResponse,
     AuthRegisterRequest,
     AuthStatusResponse,
+    ForgotPasswordRequest,
+    ForgotPasswordResponse,
+    ResetPasswordRequest,
     UserRead,
 )
 from app.services.auth import (
@@ -31,6 +36,7 @@ from app.services.auth import (
     is_auth_enabled,
     verify_password,
 )
+from app.services.email_service import EmailDeliveryError, EmailService
 from app.services.google_oauth import GoogleOAuthConfigError, GoogleOAuthError, GoogleOAuthService
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
@@ -38,10 +44,25 @@ router = APIRouter(prefix="/api/auth", tags=["auth"])
 OAUTH_STATE_COOKIE = "wally_oauth_state"
 
 _google_oauth_service = GoogleOAuthService()
+_email_service = EmailService()
 
 
 def get_google_oauth_service() -> GoogleOAuthService:
     return _google_oauth_service
+
+
+def get_email_service() -> EmailService:
+    return _email_service
+
+
+def _hash_reset_token(raw_token: str) -> str:
+    return hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
+
+
+def _build_app_base_url(request: Request) -> str:
+    proto = (request.headers.get("x-forwarded-proto") or request.url.scheme or "http").split(",")[0].strip()
+    host = (request.headers.get("x-forwarded-host") or request.headers.get("host") or request.url.netloc).split(",")[0].strip()
+    return f"{proto}://{host}"
 
 
 def _is_https_request(request: Request) -> bool:
@@ -238,3 +259,87 @@ def google_callback(
     _set_session_cookie(resp, request, user.id)
     resp.delete_cookie(key=OAUTH_STATE_COOKIE, path="/")
     return resp
+
+
+@router.post("/forgot-password", response_model=ForgotPasswordResponse)
+def forgot_password(
+    payload: ForgotPasswordRequest,
+    request: Request,
+    session: Session = Depends(get_session),
+    email_svc: EmailService = Depends(get_email_service),
+):
+    """Issue a 15-minute password reset link if email delivery is configured."""
+    if not email_svc.is_configured():
+        return JSONResponse(
+            status_code=503,
+            content={
+                "error": "EMAIL_NOT_CONFIGURED",
+                "message": (
+                    "Password reset email isn't configured on this server yet. "
+                    "If your account uses Gmail or @g.hmc.edu, click 'Continue with Google' "
+                    "to sign straight in without a password."
+                ),
+            },
+        )
+
+    normalized_email = payload.email.strip().lower()
+    user = session.exec(select(User).where(User.email == normalized_email)).first()
+    if user is not None:
+        raw_token = secrets.token_urlsafe(32)
+        user.reset_token_hash = _hash_reset_token(raw_token)
+        user.reset_token_expires_at = datetime.now(timezone.utc) + timedelta(minutes=15)
+        session.add(user)
+        session.commit()
+
+        reset_url = f"{_build_app_base_url(request)}/?reset_token={raw_token}"
+        try:
+            email_svc.send_password_reset_email(user.email, reset_url)
+        except EmailDeliveryError as exc:
+            return JSONResponse(
+                status_code=502,
+                content={
+                    "error": "EMAIL_DELIVERY_FAILED",
+                    "message": str(exc),
+                },
+            )
+
+    return ForgotPasswordResponse(
+        status="sent",
+        message="If an account exists for that email, a password reset link has been sent (valid for 15 minutes).",
+    )
+
+
+@router.post("/reset-password", response_model=UserRead)
+def reset_password(
+    payload: ResetPasswordRequest,
+    request: Request,
+    response: Response,
+    session: Session = Depends(get_session),
+) -> UserRead:
+    """Validate a one-time reset token, update password_hash, and sign the user in."""
+    token_hash = _hash_reset_token(payload.token.strip())
+    user = session.exec(
+        select(User).where(User.reset_token_hash == token_hash)
+    ).first()
+
+    now = datetime.now(timezone.utc)
+    expires = user.reset_token_expires_at if user is not None else None
+    if expires is not None and expires.tzinfo is None:
+        expires = expires.replace(tzinfo=timezone.utc)
+
+    if user is None or expires is None or expires < now:
+        raise HTTPException(
+            status_code=400,
+            detail="This password reset link is invalid or has expired. Please request a new one.",
+        )
+
+    user.password_hash = hash_password(payload.new_password)
+    user.reset_token_hash = None
+    user.reset_token_expires_at = None
+    session.add(user)
+    session.commit()
+    session.refresh(user)
+
+    assert user.id is not None
+    _set_session_cookie(response, request, user.id)
+    return UserRead.model_validate(user)

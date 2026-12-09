@@ -8,8 +8,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Righteous&family=Lexend:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/css/style.css?v=19">
-  <script src="/static/js/app.js?v=19" defer></script>
+  <link rel="stylesheet" href="/static/css/style.css?v=20">
+  <script src="/static/js/app.js?v=20" defer></script>
 </head>
 <body class="app-shell">
 
@@ -855,16 +855,20 @@
         <input type="text" id="auth-name-input" class="auth-input" placeholder="Ada Lovelace" autocomplete="name">
       </section>
 
-      <section class="auth-field-group">
+      <section id="auth-email-group" class="auth-field-group">
         <label for="auth-email-input" class="auth-label">Email</label>
         <input type="email" id="auth-email-input" class="auth-input" placeholder="student@hmc.edu" autocomplete="email" required>
       </section>
 
-      <section class="auth-field-group">
-        <label for="auth-password-input" class="auth-label">Password</label>
+      <section id="auth-password-group" class="auth-field-group">
+        <label id="auth-password-label" for="auth-password-input" class="auth-label">Password</label>
         <input type="password" id="auth-password-input" class="auth-input" placeholder="At least 6 characters" minlength="6" autocomplete="current-password" required>
       </section>
 
+      <button type="button" id="btn-auth-forgot" class="btn-link-inline">Forgot password?</button>
+      <button type="button" id="btn-auth-back-login" class="btn-link-inline" hidden>&larr; Back to Sign In</button>
+
+      <p id="auth-success-msg" class="auth-success-msg" role="status" aria-live="polite" hidden></p>
       <p id="auth-error-msg" class="auth-error-msg" role="alert" hidden></p>
 
       <menu class="auth-modal-actions">
