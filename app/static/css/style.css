@@ -2489,6 +2489,83 @@ ol.chat-list {
   color: var(--make-gold);
 }
 
+.guest-save-warning {
+  padding: 0.55rem 0.65rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-left: 4px solid var(--make-gold);
+  background-color: var(--make-surface-100);
+  color: var(--make-text);
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.guest-save-warning.has-unsaved {
+  border-left-color: #ff6b4a;
+  box-shadow: 0 0 0 1px rgba(255, 107, 74, 0.35);
+}
+
+.guest-warning-title {
+  font-family: var(--font-sans);
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: var(--make-gold);
+  line-height: 1.25;
+}
+
+.guest-save-warning.has-unsaved .guest-warning-title {
+  color: #ff9a7b;
+}
+
+.guest-warning-copy {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: 0.73rem;
+  line-height: 1.35;
+  color: #ddd6cb;
+}
+
+.btn-google-auth {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: var(--min-touch-target);
+  width: 100%;
+  padding: 0.5rem 0.75rem;
+  border: 1.5px solid rgba(35, 30, 31, 0.28);
+  border-radius: var(--radius-sm);
+  background-color: #ffffff;
+  color: #171614;
+  text-decoration: none;
+  font-family: var(--font-sans);
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.15s ease, transform 0.12s ease;
+}
+
+.btn-google-auth:hover {
+  background-color: #f6f4ef;
+  transform: translateY(-1px);
+}
+
+.google-g-icon {
+  flex-shrink: 0;
+  display: block;
+}
+
+.auth-oauth-divider {
+  margin: 0.1rem 0;
+  text-align: center;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--make-text-muted);
+}
+
 .stark-dialog,
 .auth-dialog {
   margin: auto;

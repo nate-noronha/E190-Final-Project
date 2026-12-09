@@ -4,15 +4,20 @@ Provides user registration, login, logout, and current-session inspection using
 HMAC-signed HttpOnly session cookies. Never calls any LLM.
 """
 
+import hmac
+import secrets
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
+from fastapi.responses import JSONResponse, RedirectResponse
 from sqlmodel import Session, select
 
 from app.database import get_session
 from app.models.domain import User
+from app.models.enums import RoleEnum
 from app.models.schemas import (
     AuthLoginRequest,
+    AuthProvidersResponse,
     AuthRegisterRequest,
     AuthStatusResponse,
     UserRead,
@@ -26,15 +31,27 @@ from app.services.auth import (
     is_auth_enabled,
     verify_password,
 )
+from app.services.google_oauth import GoogleOAuthConfigError, GoogleOAuthError, GoogleOAuthService
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
+OAUTH_STATE_COOKIE = "wally_oauth_state"
 
-def _set_session_cookie(response: Response, request: Request, user_id: int) -> None:
-    is_https = (
+_google_oauth_service = GoogleOAuthService()
+
+
+def get_google_oauth_service() -> GoogleOAuthService:
+    return _google_oauth_service
+
+
+def _is_https_request(request: Request) -> bool:
+    return (
         request.url.scheme == "https"
         or request.headers.get("x-forwarded-proto", "").lower() == "https"
     )
+
+
+def _set_session_cookie(response: Response, request: Request, user_id: int) -> None:
     token = create_session_token(user_id)
     response.set_cookie(
         key=SESSION_COOKIE_NAME,
@@ -43,7 +60,7 @@ def _set_session_cookie(response: Response, request: Request, user_id: int) -> N
         samesite="lax",
         path="/",
         max_age=SESSION_TTL_SECONDS,
-        secure=is_https,
+        secure=_is_https_request(request),
     )
 
 
@@ -126,3 +143,98 @@ def get_auth_status(
         user=UserRead.model_validate(current_user),
         auth_enabled=auth_enabled,
     )
+
+
+@router.get("/providers", response_model=AuthProvidersResponse)
+def get_auth_providers(
+    google_svc: GoogleOAuthService = Depends(get_google_oauth_service),
+) -> AuthProvidersResponse:
+    """Report available OAuth sign-in providers (never exposes credentials)."""
+    return AuthProvidersResponse(google_enabled=google_svc.is_configured())
+
+
+@router.get("/google/login")
+def google_login(
+    request: Request,
+    google_svc: GoogleOAuthService = Depends(get_google_oauth_service),
+):
+    """Redirect browser to Google OAuth 2.0 consent screen with a CSRF state cookie."""
+    try:
+        state = secrets.token_urlsafe(24)
+        auth_url = google_svc.build_authorization_url(request, state)
+    except GoogleOAuthConfigError as exc:
+        return JSONResponse(
+            status_code=503,
+            content={
+                "error": "GOOGLE_OAUTH_NOT_CONFIGURED",
+                "message": str(exc),
+            },
+        )
+
+    resp = RedirectResponse(url=auth_url, status_code=302)
+    resp.set_cookie(
+        key=OAUTH_STATE_COOKIE,
+        value=state,
+        httponly=True,
+        samesite="lax",
+        path="/",
+        max_age=600,
+        secure=_is_https_request(request),
+    )
+    return resp
+
+
+@router.get("/google/callback")
+def google_callback(
+    request: Request,
+    code: Optional[str] = Query(default=None),
+    state: Optional[str] = Query(default=None),
+    error: Optional[str] = Query(default=None),
+    session: Session = Depends(get_session),
+    google_svc: GoogleOAuthService = Depends(get_google_oauth_service),
+):
+    """Handle Google OAuth callback, verify CSRF state, upsert User, and set session cookie."""
+    expected_state = request.cookies.get(OAUTH_STATE_COOKIE) or ""
+
+    def _fail_redirect(reason: str) -> RedirectResponse:
+        resp = RedirectResponse(url=f"/?auth_error={reason}", status_code=302)
+        resp.delete_cookie(key=OAUTH_STATE_COOKIE, path="/")
+        return resp
+
+    if error:
+        return _fail_redirect("google_cancelled")
+    if not code or not state or not expected_state or not hmac.compare_digest(state, expected_state):
+        return _fail_redirect("invalid_state")
+
+    try:
+        redirect_uri = google_svc.build_redirect_uri(request)
+        info = google_svc.exchange_code_for_userinfo(code, redirect_uri)
+    except GoogleOAuthError:
+        return _fail_redirect("google_failed")
+
+    user = session.exec(select(User).where(User.google_sub == info["sub"])).first()
+    if user is None:
+        user = session.exec(select(User).where(User.email == info["email"])).first()
+        if user is not None:
+            user.google_sub = info["sub"]
+            if info["name"]:
+                user.name = info["name"]
+            session.add(user)
+            session.commit()
+            session.refresh(user)
+        else:
+            user = User(
+                name=info["name"],
+                email=info["email"],
+                google_sub=info["sub"],
+                role=RoleEnum.STUDENT,
+            )
+            session.add(user)
+            session.commit()
+            session.refresh(user)
+
+    assert user.id is not None
+    resp = RedirectResponse(url="/?signed_in=google", status_code=302)
+    _set_session_cookie(resp, request, user.id)
+    resp.delete_cookie(key=OAUTH_STATE_COOKIE, path="/")
+    return resp

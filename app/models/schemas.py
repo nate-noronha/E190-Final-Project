@@ -66,6 +66,10 @@ class AuthStatusResponse(BaseModel):
     auth_enabled: bool = True
 
 
+class AuthProvidersResponse(BaseModel):
+    google_enabled: bool = False
+
+
 class HealthResponse(BaseModel):
     status: str
     database: str
@@ -481,4 +485,75 @@ class DigiKeyEnrichResponse(BaseModel):
     enriched_count: int
     warnings: list[str] = []
     bom_items: list[ProjectBOMItemRead] = []
+
+
+# ---------------------------------------------------------------------------
+# Guest Mode Preview & Deferred-Save DTOs
+# ---------------------------------------------------------------------------
+
+
+class GuestStepPayload(BaseModel):
+    step_order: int
+    title: str
+    instructions: str
+    subsystem: SubsystemEnum = SubsystemEnum.ASSEMBLY
+    facility: Optional[FacilityEnum] = None
+    safety_level: SafetyLevelEnum = SafetyLevelEnum.NORMAL
+    requires_steward_signoff: bool = False
+    safety_notes: Optional[str] = None
+    is_completed: bool = False
+
+
+class GuestBOMPayload(BaseModel):
+    part_name: str
+    quantity_needed: int = 1
+    source_status: BOMSourceStatusEnum = BOMSourceStatusEnum.EXTERNAL_PURCHASE_NEEDED
+    external_purchase_note: Optional[str] = None
+    digikey_part_number: Optional[str] = None
+    manufacturer_part_number: Optional[str] = None
+    unit_price_usd: Optional[float] = None
+    stock_available: Optional[int] = None
+    product_url: Optional[str] = None
+    datasheet_url: Optional[str] = None
+    pinout_summary: Optional[str] = None
+    digikey_status: Optional[str] = None
+
+
+class GuestPreviewPlanResponse(BaseModel):
+    id: Optional[int] = None
+    student_id: Optional[int] = None
+    saved: bool = False
+    title: str
+    description: str
+    status: ProjectStatusEnum = ProjectStatusEnum.IN_PROGRESS
+    plan_summary: Optional[str] = None
+    discovery_notes: Optional[str] = None
+    current_step_order: int = 1
+    block_diagram_mermaid: Optional[str] = None
+    external_guides: list[ExternalGuideRead] = []
+    invite_code: Optional[str] = None
+    steps: list[GuestStepPayload] = []
+    bom_items: list[GuestBOMPayload] = []
+    members: list[ProjectMemberRead] = []
+
+
+class GuestChatRequest(BaseModel):
+    title: str
+    description: str
+    steps: list[GuestStepPayload] = []
+    active_step_order: Optional[int] = None
+    message: str
+    history: list[dict] = []
+
+
+class GuestProjectSaveRequest(BaseModel):
+    title: str
+    description: str
+    plan_summary: Optional[str] = None
+    discovery_notes: Optional[str] = None
+    block_diagram_mermaid: Optional[str] = None
+    external_guides: list[ExternalGuideRead] = []
+    current_step_order: int = 1
+    steps: list[GuestStepPayload] = []
+    bom_items: list[GuestBOMPayload] = []
 

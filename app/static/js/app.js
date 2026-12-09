@@ -72,7 +72,9 @@
   let currentUser = null;
   // Sign-in UI is shown only when the server reports AUTH_ENABLED=true.
   let authEnabled = false;
+  let googleAuthEnabled = false;
   let authMode = "login";
+  const GUEST_STASH_KEY = "wally_pending_guest_project";
 
   // Phase 3 Workspace Mode, Discovery, Plan Overview & Build Mode DOM Elements
   const workspaceModeNav = document.getElementById("workspace-mode-nav");
@@ -223,6 +225,12 @@
   const hmcEquipmentCountBadge = document.getElementById("hmc-equipment-count-badge");
 
   // Auth & Account DOM Elements
+  const guestSaveWarning = document.getElementById("guest-save-warning");
+  const guestWarningTitle = document.getElementById("guest-warning-title");
+  const guestWarningCopy = document.getElementById("guest-warning-copy");
+  const btnGoogleSignin = document.getElementById("btn-google-signin");
+  const btnModalGoogleSignin = document.getElementById("btn-modal-google-signin");
+  const authOauthDivider = document.getElementById("auth-oauth-divider");
   const btnOpenAuth = document.getElementById("btn-open-auth");
   const accountUserLabel = document.getElementById("account-user-label");
   const btnLogout = document.getElementById("btn-logout");
@@ -591,6 +599,7 @@
     currentProjectId = null;
     currentProject = {
       id: null,
+      isPreset: true,
       title: preset.title,
       description: preset.description,
       plan_summary: preset.description,
@@ -613,6 +622,7 @@
     renderTeamPanel(null);
     setWorkspaceStage("plan");
     renderMotivationProgress();
+    renderAccountPanel();
     resetChatBranchesUI();
 
     chatHistory = [];
@@ -776,6 +786,7 @@
     if (topbarProjectTitle) topbarProjectTitle.textContent = "New Hardware Prototype";
     setWorkspaceStage("welcome");
     renderMotivationProgress();
+    renderAccountPanel();
     if (chatInput) {
       chatInput.value = "";
       chatInput.focus();
@@ -842,16 +853,120 @@
   });
 
   /* ==========================================================================
-     6. USER MANAGEMENT & AUTHENTICATION (PRIVATE ACCOUNTS)
+     6. USER MANAGEMENT & AUTHENTICATION (GOOGLE OAUTH + GUEST MODE)
      ========================================================================== */
+  function hasUnsavedGuestProject() {
+    return (
+      !currentUser &&
+      !currentProjectId &&
+      Boolean(currentProject) &&
+      !currentProject.isPreset &&
+      Array.isArray(cachedSteps) &&
+      cachedSteps.length > 0
+    );
+  }
+
+  function stashGuestProjectForAuth() {
+    try {
+      if (!hasUnsavedGuestProject()) return;
+      const payload = {
+        title: currentProject.title || "Hardware Prototype",
+        description: currentProject.description || currentProject.title || "",
+        plan_summary: currentProject.plan_summary || null,
+        discovery_notes: currentProject.discovery_notes || null,
+        block_diagram_mermaid: currentProject.block_diagram_mermaid || null,
+        external_guides: Array.isArray(currentProject.external_guides)
+          ? currentProject.external_guides
+          : [],
+        current_step_order: currentStepOrder || 1,
+        steps: cachedSteps.map((s) => ({
+          step_order: s.step_order || 1,
+          subsystem: s.subsystem || "assembly",
+          title: s.title || "",
+          instructions: s.instructions || "",
+          facility: s.facility || null,
+          safety_level: s.safety_level || "normal",
+          requires_steward_signoff: Boolean(s.requires_steward_signoff),
+          safety_notes: s.safety_notes || null,
+          is_completed: Boolean(s.is_completed),
+        })),
+        bom_items: Array.isArray(currentProject.bom_items) ? currentProject.bom_items : [],
+      };
+      sessionStorage.setItem(GUEST_STASH_KEY, JSON.stringify(payload));
+    } catch (_) {
+      // sessionStorage unavailable
+    }
+  }
+
+  async function savePendingGuestProjectIfAny() {
+    if (!currentUser) return false;
+    let payload = null;
+    try {
+      const raw = sessionStorage.getItem(GUEST_STASH_KEY);
+      if (raw) {
+        payload = JSON.parse(raw);
+      }
+    } catch (_) {
+      payload = null;
+    }
+
+    if (!payload && currentProject && !currentProject.isPreset && !currentProjectId && Array.isArray(cachedSteps) && cachedSteps.length > 0) {
+      payload = {
+        title: currentProject.title || "Hardware Prototype",
+        description: currentProject.description || currentProject.title || "",
+        plan_summary: currentProject.plan_summary || null,
+        discovery_notes: currentProject.discovery_notes || null,
+        block_diagram_mermaid: currentProject.block_diagram_mermaid || null,
+        external_guides: Array.isArray(currentProject.external_guides)
+          ? currentProject.external_guides
+          : [],
+        current_step_order: currentStepOrder || 1,
+        steps: cachedSteps,
+        bom_items: Array.isArray(currentProject.bom_items) ? currentProject.bom_items : [],
+      };
+    }
+
+    if (!payload) return false;
+    try {
+      sessionStorage.removeItem(GUEST_STASH_KEY);
+    } catch (_) {}
+
+    try {
+      const res = await fetch("/api/projects/save-guest", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify(payload),
+      });
+      if (!res.ok) return false;
+      const savedProj = await res.json();
+      applyUpdatedProjectData(savedProj);
+      setWorkspaceStage("plan");
+      await loadProjectThreads(savedProj.id);
+      if (typeof showToast === "function") {
+        showToast("Saved your build privately to your account!");
+      }
+      return true;
+    } catch (err) {
+      console.warn("Could not save guest build:", err);
+      return false;
+    }
+  }
+
   function renderAccountPanel() {
     const accountPanel = document.getElementById("account-panel");
     if (!authEnabled) {
       accountPanel?.setAttribute("hidden", "");
+      guestSaveWarning?.setAttribute("hidden", "");
+      btnGoogleSignin?.setAttribute("hidden", "");
+      btnModalGoogleSignin?.setAttribute("hidden", "");
+      authOauthDivider?.setAttribute("hidden", "");
       return;
     }
     accountPanel?.removeAttribute("hidden");
     if (currentUser) {
+      guestSaveWarning?.setAttribute("hidden", "");
+      btnGoogleSignin?.setAttribute("hidden", "");
       btnOpenAuth?.setAttribute("hidden", "");
       if (accountUserLabel) {
         accountUserLabel.textContent = `Signed in as ${currentUser.name} (${currentUser.email})`;
@@ -859,6 +974,32 @@
       }
       btnLogout?.removeAttribute("hidden");
     } else {
+      const unsaved = hasUnsavedGuestProject();
+      if (guestSaveWarning) {
+        guestSaveWarning.classList.toggle("has-unsaved", unsaved);
+        guestSaveWarning.removeAttribute("hidden");
+      }
+      if (guestWarningTitle) {
+        guestWarningTitle.textContent = unsaved
+          ? "Unsaved build — sign in to save"
+          : "Not signed in — builds won't save";
+      }
+      if (guestWarningCopy) {
+        guestWarningCopy.textContent = unsaved
+          ? "Your current plan is only in this tab. Sign in to save it privately & invite teammates."
+          : "Explore freely as a guest, or sign in with Google to save projects privately.";
+      }
+      if (googleAuthEnabled) {
+        btnGoogleSignin?.removeAttribute("hidden");
+        btnModalGoogleSignin?.removeAttribute("hidden");
+        authOauthDivider?.removeAttribute("hidden");
+        if (btnOpenAuth) btnOpenAuth.textContent = "Sign in with email";
+      } else {
+        btnGoogleSignin?.setAttribute("hidden", "");
+        btnModalGoogleSignin?.setAttribute("hidden", "");
+        authOauthDivider?.setAttribute("hidden", "");
+        if (btnOpenAuth) btnOpenAuth.textContent = "Sign In / Create Account";
+      }
       btnOpenAuth?.removeAttribute("hidden");
       if (accountUserLabel) {
         accountUserLabel.textContent = "";
@@ -911,6 +1052,7 @@
   }
 
   function openAuthModal(mode = "login", hintMessage = "") {
+    stashGuestProjectForAuth();
     setAuthMode(mode);
     if (authModalHint) {
       authModalHint.textContent = hintMessage || "Keep your build plans and chats private.";
@@ -968,24 +1110,47 @@
     }
   }
 
-  async function loadCurrentUser() {
+  function handleAuthQueryFeedback() {
     try {
-      const res = await fetch("/api/auth/me", {
-        headers: { Accept: "application/json" },
-        credentials: "same-origin",
-      });
-      if (!res.ok) {
+      const params = new URLSearchParams(window.location.search);
+      const authError = params.get("auth_error");
+      const signedIn = params.get("signed_in");
+      if (!authError && !signedIn) return;
+      if (authError && typeof showToast === "function") {
+        const msg =
+          authError === "google_cancelled"
+            ? "Google sign-in was cancelled."
+            : "Google sign-in could not be completed. Please try again.";
+        showToast(msg, { isError: true });
+      }
+      window.history.replaceState({}, "", window.location.pathname);
+    } catch (_) {}
+  }
+
+  async function loadCurrentUser() {
+    handleAuthQueryFeedback();
+    try {
+      const [meRes, provRes] = await Promise.all([
+        fetch("/api/auth/me", { headers: { Accept: "application/json" }, credentials: "same-origin" }),
+        fetch("/api/auth/providers", { headers: { Accept: "application/json" }, credentials: "same-origin" }).catch(() => null),
+      ]);
+      if (provRes && provRes.ok) {
+        const provData = await provRes.json().catch(() => ({}));
+        googleAuthEnabled = Boolean(provData?.google_enabled);
+      }
+      if (!meRes.ok) {
         currentUser = null;
         currentActiveStudentId = null;
         renderAccountPanel();
         return;
       }
-      const status = await res.json();
+      const status = await meRes.json();
       authEnabled = status?.auth_enabled !== false;
       if (status?.authenticated && status.user) {
         currentUser = status.user;
         currentActiveStudentId = status.user.id;
         renderAccountPanel();
+        await savePendingGuestProjectIfAny();
         await syncMyProjects();
       } else {
         currentUser = null;
@@ -1003,6 +1168,8 @@
     }
   }
 
+  btnGoogleSignin?.addEventListener("click", stashGuestProjectForAuth);
+  btnModalGoogleSignin?.addEventListener("click", stashGuestProjectForAuth);
   btnOpenAuth?.addEventListener("click", () => openAuthModal("login"));
   btnAuthCancel?.addEventListener("click", () => closeAuthModal());
   btnAuthModeLogin?.addEventListener("click", () => setAuthMode("login"));
@@ -1053,6 +1220,7 @@
       currentActiveStudentId = data.id;
       closeAuthModal();
       renderAccountPanel();
+      await savePendingGuestProjectIfAny();
       await syncMyProjects();
     } catch (err) {
       console.error("Authentication request failed:", err);
@@ -1078,6 +1246,9 @@
     currentProject = null;
     currentStepOrder = 1;
     buildStepScope = "all";
+    try {
+      sessionStorage.removeItem(GUEST_STASH_KEY);
+    } catch (_) {}
     btnScopeAllSteps?.classList.add("active");
     btnScopeAllSteps?.setAttribute("aria-pressed", "true");
     btnScopeMySteps?.classList.remove("active");
@@ -2026,9 +2197,6 @@
   }
 
   async function startDiscoveryForIdea(idea) {
-    const studentId = await ensureStudentUser();
-    if (!studentId) return;
-
     hideChatError();
     if (btnSendChat) btnSendChat.disabled = true;
     if (chatProgress) chatProgress.removeAttribute("hidden");
@@ -2044,6 +2212,10 @@
     if (chatStatusBadge) chatStatusBadge.textContent = "[STATUS: DISCOVERY INTERVIEW...]";
 
     try {
+      const discoverBody = { idea };
+      if (currentUser && currentUser.id) {
+        discoverBody.student_id = currentUser.id;
+      }
       const res = await fetch("/api/projects/discover", {
         method: "POST",
         headers: {
@@ -2051,10 +2223,7 @@
           Accept: "application/json",
         },
         credentials: "same-origin",
-        body: JSON.stringify({
-          idea,
-          student_id: studentId,
-        }),
+        body: JSON.stringify(discoverBody),
       });
 
       if (!res.ok) {
@@ -2151,9 +2320,7 @@
           credentials: "same-origin",
           body: JSON.stringify({ discovery_answers: discoveryAnswers }),
         });
-      } else {
-        const studentId = await ensureStudentUser();
-        if (!studentId) return;
+      } else if (currentUser && currentUser.id) {
         res = await fetch("/api/projects/generate-plan", {
           method: "POST",
           headers: { "Content-Type": "application/json", Accept: "application/json" },
@@ -2163,7 +2330,20 @@
             idea: currentProject.description,
             vision_summary: currentProject.plan_summary || null,
             discovery_answers: discoveryAnswers,
-            student_id: studentId,
+            student_id: currentUser.id,
+          }),
+        });
+      } else {
+        // Guest mode: generate plan preview without forcing sign-in or writing to DB.
+        res = await fetch("/api/projects/preview-plan", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Accept: "application/json" },
+          credentials: "same-origin",
+          body: JSON.stringify({
+            title: currentProject.title,
+            idea: currentProject.description,
+            vision_summary: currentProject.plan_summary || null,
+            discovery_answers: discoveryAnswers,
           }),
         });
       }
@@ -2179,17 +2359,27 @@
 
       const proj = await res.json();
       currentProject = proj;
-      currentProjectId = proj.id;
+      currentProjectId = proj.id || null;
       cachedSteps = proj.steps || [];
       currentStepOrder = proj.current_step_order || 1;
 
-      upsertProjectInSidebar(proj);
+      if (proj.id) {
+        upsertProjectInSidebar(proj);
+      }
       renderGeneratedSteps(cachedSteps);
       renderBOMTable(proj.bom_items || []);
       renderPlanOverview(proj);
       renderTeamPanel(proj);
       setWorkspaceStage("plan");
-      await loadProjectThreads(proj.id);
+      renderAccountPanel();
+      if (proj.id) {
+        await loadProjectThreads(proj.id);
+      } else {
+        resetChatBranchesUI();
+        if (authEnabled && typeof showToast === "function") {
+          showToast("Plan ready (Guest Mode) — sign in in the bottom-left to save it.", { durationMs: 7000 });
+        }
+      }
 
       appendChatMessage(
         "model",
@@ -3149,7 +3339,12 @@
 
   async function enrichBOMWithDigikey(bomItemId = null) {
     if (!currentProjectId) {
-      showDigikeyStatus("Generate or open a saved project before looking up DigiKey parts.", true);
+      showDigikeyStatus(
+        currentUser
+          ? "Generate or open a saved project before looking up DigiKey parts."
+          : "Sign in in the bottom-left to save your build and look up DigiKey parts.",
+        true
+      );
       return;
     }
     if (btnEnrichAllDigikey) btnEnrichAllDigikey.disabled = true;
@@ -3597,9 +3792,10 @@
       return;
     }
 
-    if (!currentProjectId) {
+    const isGuestChat = !currentProjectId && !currentUser;
+    if (!currentProjectId && !isGuestChat) {
       try {
-        const studentId = await ensureStudentUser();
+        const studentId = currentUser?.id;
         if (!studentId) return;
         const createRes = await fetch("/api/projects", {
           method: "POST",
@@ -3681,14 +3877,25 @@
     if (chatActionStatus) chatActionStatus.textContent = "Wally is thinking...";
 
     try {
-      const useThreadApi = Boolean(activeThreadId);
-      const endpoint = useThreadApi
+      const useThreadApi = Boolean(activeThreadId) && !isGuestChat;
+      const endpoint = isGuestChat
+        ? "/api/projects/guest-chat"
+        : useThreadApi
         ? `/api/threads/${activeThreadId}/messages`
         : `/api/projects/${currentProjectId}/chat`;
-      const chatPayload = useThreadApi
+      const chatPayload = isGuestChat
+        ? {
+            title: currentProject?.title || "Hardware Prototype",
+            description: currentProject?.description || message,
+            steps: Array.isArray(cachedSteps) ? cachedSteps : [],
+            active_step_order: activeStep ? Number(activeStep.step_order || currentStepOrder) : null,
+            message,
+            history: chatHistory,
+          }
+        : useThreadApi
         ? { message }
         : { message, history: chatHistory };
-      if (activeStep && Number.isInteger(Number(activeStep.id))) {
+      if (!isGuestChat && activeStep && Number.isInteger(Number(activeStep.id))) {
         chatPayload.step_id = Number(activeStep.id);
       }
 

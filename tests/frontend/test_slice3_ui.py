@@ -661,3 +661,40 @@ def test_phase7_hmc_scraper_and_digikey_elements():
     assert ">DigiKey Page<" not in js
     assert "Available on DigiKey" in js
     assert "Not found on DigiKey" in js
+
+
+def test_google_oauth_and_guest_warning_ui_elements():
+    """Sidebar shows non-blocking guest save warning + Google sign-in buttons with zero <div>s."""
+    html = TEMPLATE_PATH.read_text(encoding="utf-8")
+    collector = StrictTagCollector()
+    collector.feed(html)
+
+    assert "div" not in collector.tags
+    for expected_id in (
+        "account-panel",
+        "guest-save-warning",
+        "guest-warning-title",
+        "guest-warning-copy",
+        "btn-google-signin",
+        "btn-modal-google-signin",
+        "auth-oauth-divider",
+    ):
+        assert expected_id in collector.element_ids
+
+    css = CSS_PATH.read_text(encoding="utf-8")
+    for expected_css in (
+        ".guest-save-warning",
+        ".guest-save-warning.has-unsaved",
+        ".btn-google-auth",
+    ):
+        assert expected_css in css
+
+    js = JS_PATH.read_text(encoding="utf-8")
+    for expected_snippet in (
+        "/api/auth/providers",
+        "/api/projects/preview-plan",
+        "/api/projects/guest-chat",
+        "/api/projects/save-guest",
+        "savePendingGuestProjectIfAny",
+    ):
+        assert expected_snippet in js
