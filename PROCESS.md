@@ -492,3 +492,25 @@ This document records architectural decisions, test verification results, user i
 - **Verification**:
   - Added `tests/backend/test_google_oauth_guest.py` and `test_google_oauth_and_guest_warning_ui_elements` in `tests/frontend/test_slice3_ui.py`.
   - Verified `node --check app/static/js/app.js` and full pytest suite: **149/149 passed in 6.99s**.
+
+---
+
+## 2026-12-08: Forgot Password & Email Reset Flow
+
+- **Branch**: `feat/forgot-password`
+- **Deliverables Implemented**:
+  - **Reset Token Schema & Idempotent Migration (`app/models/domain.py`, `app/database.py`)**:
+    - Added `User.reset_token_hash` (SHA-256 hash of 32-byte URL-safe token, never plaintext) and `User.reset_token_expires_at` (15-minute TTL).
+    - Updated `init_db()` to add both columns idempotently, creating `reset_token_expires_at` as `TIMESTAMP WITH TIME ZONE` and automatically upgrading any existing PostgreSQL `timestamp without time zone` column to `TIMESTAMP WITH TIME ZONE` (`USING reset_token_expires_at AT TIME ZONE 'UTC'`).
+  - **Zero-Extra-Dependency Email Delivery (`app/services/email_service.py`, `.env.example`)**:
+    - Implemented `EmailService` supporting Resend HTTP API (`RESEND_API_KEY` + optional `EMAIL_FROM`, using existing `httpx`) or standard SMTP (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, using Python stdlib `smtplib` for Gmail App Passwords or any SMTP relay).
+    - Returns honest `503 EMAIL_NOT_CONFIGURED` directing Gmail/`@g.hmc.edu` users to "Continue with Google" when neither provider is configured.
+  - **Auth Endpoints (`app/routers/auth.py`, `app/models/schemas.py`)**:
+    - Added `POST /api/auth/forgot-password` (non-enumerating `200` on valid email config, sends `/?reset_token=...` link) and `POST /api/auth/reset-password` (verifies hashed token & UTC expiry, hashes new password, clears single-use token, and sets `wally_session` cookie).
+  - **Semantic Frontend UI (`app/templates/index.html`, `app/static/css/style.css`, `app/static/js/app.js`)**:
+    - Added `forgot` and `reset` modes inside `<dialog id="auth-modal">` (`?v=20`, zero `<div>` tags), `#btn-auth-forgot` link on Login view, `#btn-auth-back-login` toggle, `#auth-success-msg`, and automatic `?reset_token=` query parameter handling on load.
+- **Technical Catch**:
+  - SQLModel `0.0.48` maps `datetime` fields to `UTCDateTime` (`DateTime(timezone=True)`), which requires timezone-aware `datetime.now(timezone.utc)` values on bind and `TIMESTAMP WITH TIME ZONE` on PostgreSQL; a naive `TIMESTAMP` column shifts values by the local Postgres session timezone (`America/Los_Angeles`) on round-trip. Keeping `TIMESTAMP WITH TIME ZONE` plus an SQLite-safe naive-to-UTC fallback avoids timezone drift across both Postgres and SQLite.
+- **Verification**:
+  - Added `tests/backend/test_password_reset.py` (3 backend tests covering `503` unconfigured behavior, full Resend/reset/replay/restart lifecycle, and idempotent migration) and `test_forgot_password_ui_elements` in `tests/frontend/test_slice3_ui.py`.
+  - Verified `node --check app/static/js/app.js` and full pytest suite: **153/153 passed in 7.88s**.

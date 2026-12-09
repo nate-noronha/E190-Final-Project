@@ -82,10 +82,35 @@ def init_db():
             user_migrations.append("ALTER TABLE users ADD COLUMN password_hash VARCHAR(255)")
         if "google_sub" not in user_cols:
             user_migrations.append("ALTER TABLE users ADD COLUMN google_sub VARCHAR(255)")
+        if "reset_token_hash" not in user_cols:
+            user_migrations.append("ALTER TABLE users ADD COLUMN reset_token_hash VARCHAR(128)")
+        if "reset_token_expires_at" not in user_cols:
+            user_migrations.append(
+                "ALTER TABLE users ADD COLUMN reset_token_expires_at TIMESTAMP WITH TIME ZONE"
+            )
         if user_migrations:
             with engine.begin() as conn:
                 for ddl in user_migrations:
                     conn.execute(text(ddl))
+
+        if "reset_token_expires_at" in user_cols and engine.dialect.name == "postgresql":
+            with engine.begin() as conn:
+                data_type = conn.execute(
+                    text(
+                        "SELECT data_type FROM information_schema.columns "
+                        "WHERE table_name = 'users' AND column_name = 'reset_token_expires_at' "
+                        "AND table_schema = current_schema()"
+                    )
+                ).scalar_one_or_none()
+                if data_type == "timestamp without time zone":
+                    conn.execute(
+                        text(
+                            "ALTER TABLE users "
+                            "ALTER COLUMN reset_token_expires_at "
+                            "TYPE TIMESTAMP WITH TIME ZONE "
+                            "USING reset_token_expires_at AT TIME ZONE 'UTC'"
+                        )
+                    )
 
     if "projects" in table_names:
         project_cols = {col["name"] for col in inspector.get_columns("projects")}

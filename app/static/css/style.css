@@ -2566,6 +2566,35 @@ ol.chat-list {
   color: var(--make-text-muted);
 }
 
+.btn-link-inline {
+  align-self: flex-start;
+  min-height: var(--min-touch-target);
+  padding: 0.25rem 0;
+  border: 0;
+  background: transparent;
+  color: var(--make-gold);
+  font-family: var(--font-sans);
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.btn-link-inline:hover {
+  color: var(--make-gold-hover);
+}
+
+.auth-success-msg {
+  margin: 0;
+  padding: 0.65rem 0.75rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid rgba(56, 176, 108, 0.45);
+  background: rgba(56, 176, 108, 0.14);
+  color: #b7f5d0;
+  font-size: 0.85rem;
+  line-height: 1.4;
+}
+
 .stark-dialog,
 .auth-dialog {
   margin: auto;

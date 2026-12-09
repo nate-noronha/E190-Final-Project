@@ -698,3 +698,33 @@ def test_google_oauth_and_guest_warning_ui_elements():
         "savePendingGuestProjectIfAny",
     ):
         assert expected_snippet in js
+
+
+def test_forgot_password_ui_elements():
+    """Auth modal includes Forgot Password & Password Reset flows with zero <div> tags."""
+    html = TEMPLATE_PATH.read_text(encoding="utf-8")
+    collector = StrictTagCollector()
+    collector.feed(html)
+
+    assert "div" not in collector.tags
+    for expected_id in (
+        "btn-auth-forgot",
+        "btn-auth-back-login",
+        "auth-success-msg",
+        "auth-email-group",
+        "auth-password-group",
+        "auth-password-label",
+    ):
+        assert expected_id in collector.element_ids
+
+    css = CSS_PATH.read_text(encoding="utf-8")
+    assert ".btn-link-inline" in css
+    assert ".auth-success-msg" in css
+
+    js = JS_PATH.read_text(encoding="utf-8")
+    for expected_snippet in (
+        "/api/auth/forgot-password",
+        "/api/auth/reset-password",
+        "reset_token",
+    ):
+        assert expected_snippet in js

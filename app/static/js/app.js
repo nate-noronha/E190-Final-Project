@@ -74,6 +74,7 @@
   let authEnabled = false;
   let googleAuthEnabled = false;
   let authMode = "login";
+  let pendingResetToken = "";
   const GUEST_STASH_KEY = "wally_pending_guest_project";
 
   // Phase 3 Workspace Mode, Discovery, Plan Overview & Build Mode DOM Elements
@@ -240,10 +241,17 @@
   const authModalHint = document.getElementById("auth-modal-hint");
   const btnAuthModeLogin = document.getElementById("btn-auth-mode-login");
   const btnAuthModeRegister = document.getElementById("btn-auth-mode-register");
+  const authModeTabs = authModal?.querySelector(".auth-mode-tabs");
   const authNameGroup = document.getElementById("auth-name-group");
   const authNameInput = document.getElementById("auth-name-input");
+  const authEmailGroup = document.getElementById("auth-email-group");
   const authEmailInput = document.getElementById("auth-email-input");
+  const authPasswordGroup = document.getElementById("auth-password-group");
+  const authPasswordLabel = document.getElementById("auth-password-label");
   const authPasswordInput = document.getElementById("auth-password-input");
+  const btnAuthForgot = document.getElementById("btn-auth-forgot");
+  const btnAuthBackLogin = document.getElementById("btn-auth-back-login");
+  const authSuccessMsg = document.getElementById("auth-success-msg");
   const authErrorMsg = document.getElementById("auth-error-msg");
   const btnAuthCancel = document.getElementById("btn-auth-cancel");
   const btnAuthSubmit = document.getElementById("btn-auth-submit");
@@ -1011,6 +1019,7 @@
 
   function showAuthError(message) {
     if (!authErrorMsg) return;
+    clearAuthSuccess();
     authErrorMsg.textContent = message;
     authErrorMsg.removeAttribute("hidden");
   }
@@ -1021,31 +1030,105 @@
     authErrorMsg.setAttribute("hidden", "");
   }
 
-  function setAuthMode(mode) {
-    authMode = mode === "register" ? "register" : "login";
+  function showAuthSuccess(message) {
+    if (!authSuccessMsg) return;
     clearAuthError();
+    authSuccessMsg.textContent = message;
+    authSuccessMsg.removeAttribute("hidden");
+  }
 
-    if (authMode === "register") {
+  function clearAuthSuccess() {
+    if (!authSuccessMsg) return;
+    authSuccessMsg.textContent = "";
+    authSuccessMsg.setAttribute("hidden", "");
+  }
+
+  function setAuthMode(mode) {
+    if (mode === "register" || mode === "forgot" || mode === "reset") {
+      authMode = mode;
+    } else {
+      authMode = "login";
+    }
+    clearAuthError();
+    clearAuthSuccess();
+
+    if (authMode === "forgot") {
+      authModeTabs?.setAttribute("hidden", "");
+      authNameGroup?.setAttribute("hidden", "");
+      authEmailGroup?.removeAttribute("hidden");
+      authPasswordGroup?.setAttribute("hidden", "");
+      btnAuthForgot?.setAttribute("hidden", "");
+      btnAuthBackLogin?.removeAttribute("hidden");
+      if (authNameInput) authNameInput.required = false;
+      if (authEmailInput) authEmailInput.required = true;
+      if (authPasswordInput) authPasswordInput.required = false;
+      if (authModalTitle) authModalTitle.textContent = "Reset Your Password";
+      if (authModalHint) {
+        authModalHint.textContent =
+          "Enter your email to get a 15-minute reset link — or click Continue with Google above for Gmail / @g.hmc.edu accounts.";
+      }
+      if (btnAuthSubmit) btnAuthSubmit.textContent = "Send Reset Link";
+    } else if (authMode === "reset") {
+      authModeTabs?.setAttribute("hidden", "");
+      authNameGroup?.setAttribute("hidden", "");
+      authEmailGroup?.setAttribute("hidden", "");
+      authPasswordGroup?.removeAttribute("hidden");
+      btnAuthForgot?.setAttribute("hidden", "");
+      btnAuthBackLogin?.removeAttribute("hidden");
+      if (authNameInput) authNameInput.required = false;
+      if (authEmailInput) authEmailInput.required = false;
+      if (authPasswordLabel) authPasswordLabel.textContent = "New Password";
+      if (authPasswordInput) {
+        authPasswordInput.required = true;
+        authPasswordInput.autocomplete = "new-password";
+        authPasswordInput.value = "";
+      }
+      if (authModalTitle) authModalTitle.textContent = "Set a New Password";
+      if (authModalHint) {
+        authModalHint.textContent = "Choose a new password (at least 6 characters) to sign straight back in.";
+      }
+      if (btnAuthSubmit) btnAuthSubmit.textContent = "Update Password & Sign In";
+    } else if (authMode === "register") {
+      authModeTabs?.removeAttribute("hidden");
       btnAuthModeRegister?.classList.add("active");
       btnAuthModeRegister?.setAttribute("aria-pressed", "true");
       btnAuthModeLogin?.classList.remove("active");
       btnAuthModeLogin?.setAttribute("aria-pressed", "false");
       authNameGroup?.removeAttribute("hidden");
+      authEmailGroup?.removeAttribute("hidden");
+      authPasswordGroup?.removeAttribute("hidden");
+      btnAuthForgot?.setAttribute("hidden", "");
+      btnAuthBackLogin?.setAttribute("hidden", "");
       if (authNameInput) authNameInput.required = true;
-      if (authPasswordInput) authPasswordInput.autocomplete = "new-password";
+      if (authEmailInput) authEmailInput.required = true;
+      if (authPasswordLabel) authPasswordLabel.textContent = "Password";
+      if (authPasswordInput) {
+        authPasswordInput.required = true;
+        authPasswordInput.autocomplete = "new-password";
+      }
       if (authModalTitle) authModalTitle.textContent = "Create Your Wally Account";
       if (btnAuthSubmit) btnAuthSubmit.textContent = "Create Account";
     } else {
+      authModeTabs?.removeAttribute("hidden");
       btnAuthModeLogin?.classList.add("active");
       btnAuthModeLogin?.setAttribute("aria-pressed", "true");
       btnAuthModeRegister?.classList.remove("active");
       btnAuthModeRegister?.setAttribute("aria-pressed", "false");
       authNameGroup?.setAttribute("hidden", "");
+      authEmailGroup?.removeAttribute("hidden");
+      authPasswordGroup?.removeAttribute("hidden");
+      btnAuthForgot?.removeAttribute("hidden");
+      btnAuthBackLogin?.setAttribute("hidden", "");
       if (authNameInput) {
         authNameInput.required = false;
         authNameInput.value = "";
       }
-      if (authPasswordInput) authPasswordInput.autocomplete = "current-password";
+      if (authEmailInput) authEmailInput.required = true;
+      if (authPasswordLabel) authPasswordLabel.textContent = "Password";
+      if (authPasswordInput) {
+        authPasswordInput.required = true;
+        authPasswordInput.autocomplete = "current-password";
+      }
       if (authModalTitle) authModalTitle.textContent = "Sign In to Wally";
       if (btnAuthSubmit) btnAuthSubmit.textContent = "Sign In";
     }
@@ -1054,10 +1137,13 @@
   function openAuthModal(mode = "login", hintMessage = "") {
     stashGuestProjectForAuth();
     setAuthMode(mode);
-    if (authModalHint) {
-      authModalHint.textContent = hintMessage || "Keep your build plans and chats private.";
+    if (authModalHint && hintMessage) {
+      authModalHint.textContent = hintMessage;
+    } else if (authModalHint && (mode === "login" || mode === "register")) {
+      authModalHint.textContent = "Keep your build plans and chats private.";
     }
     clearAuthError();
+    clearAuthSuccess();
     if (authModal && typeof authModal.showModal === "function") {
       if (!authModal.open) authModal.showModal();
     } else {
@@ -1073,6 +1159,8 @@
     }
     authForm?.reset();
     clearAuthError();
+    clearAuthSuccess();
+    pendingResetToken = "";
   }
 
   async function syncMyProjects() {
@@ -1115,7 +1203,8 @@
       const params = new URLSearchParams(window.location.search);
       const authError = params.get("auth_error");
       const signedIn = params.get("signed_in");
-      if (!authError && !signedIn) return;
+      const resetToken = params.get("reset_token");
+      if (!authError && !signedIn && !resetToken) return;
       if (authError && typeof showToast === "function") {
         const msg =
           authError === "google_cancelled"
@@ -1124,6 +1213,10 @@
         showToast(msg, { isError: true });
       }
       window.history.replaceState({}, "", window.location.pathname);
+      if (resetToken) {
+        pendingResetToken = resetToken;
+        openAuthModal("reset", "Choose a new password (at least 6 characters) to sign straight back in.");
+      }
     } catch (_) {}
   }
 
@@ -1174,14 +1267,86 @@
   btnAuthCancel?.addEventListener("click", () => closeAuthModal());
   btnAuthModeLogin?.addEventListener("click", () => setAuthMode("login"));
   btnAuthModeRegister?.addEventListener("click", () => setAuthMode("register"));
+  btnAuthForgot?.addEventListener("click", () => setAuthMode("forgot"));
+  btnAuthBackLogin?.addEventListener("click", () => setAuthMode("login"));
 
   authForm?.addEventListener("submit", async (e) => {
     e.preventDefault();
     clearAuthError();
+    clearAuthSuccess();
 
     const email = authEmailInput?.value?.trim() || "";
     const password = authPasswordInput?.value || "";
     const name = authNameInput?.value?.trim() || "";
+
+    if (authMode === "forgot") {
+      if (!email) {
+        showAuthError("Please enter your account email address.");
+        return;
+      }
+      if (btnAuthSubmit) btnAuthSubmit.disabled = true;
+      try {
+        const res = await fetch("/api/auth/forgot-password", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Accept: "application/json" },
+          credentials: "same-origin",
+          body: JSON.stringify({ email }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          showAuthError(data?.message || data?.detail || "Could not send password reset email.");
+          return;
+        }
+        showAuthSuccess(
+          data?.message || "If an account exists for that email, a password reset link has been sent."
+        );
+      } catch (err) {
+        showAuthError("Could not reach the server. Please try again.");
+      } finally {
+        if (btnAuthSubmit) btnAuthSubmit.disabled = false;
+      }
+      return;
+    }
+
+    if (authMode === "reset") {
+      if (!pendingResetToken) {
+        showAuthError("Reset link is missing or invalid. Please request a new reset link.");
+        return;
+      }
+      if (!password || password.length < 6) {
+        showAuthError("Please choose a new password of at least 6 characters.");
+        return;
+      }
+      if (btnAuthSubmit) btnAuthSubmit.disabled = true;
+      try {
+        const res = await fetch("/api/auth/reset-password", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Accept: "application/json" },
+          credentials: "same-origin",
+          body: JSON.stringify({ token: pendingResetToken, new_password: password }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          showAuthError(data?.detail || data?.message || "Reset link is invalid or expired.");
+          return;
+        }
+        pendingResetToken = "";
+        currentUser = data;
+        currentActiveStudentId = data.id;
+        closeAuthModal();
+        renderAccountPanel();
+        await savePendingGuestProjectIfAny();
+        await syncMyProjects();
+        if (typeof showToast === "function") {
+          showToast("Password updated — you're signed in!");
+        }
+      } catch (err) {
+        showAuthError("Could not reach the server. Please try again.");
+      } finally {
+        if (btnAuthSubmit) btnAuthSubmit.disabled = false;
+      }
+      return;
+    }
 
     if (!email || !password) {
       showAuthError("Please enter both email and password.");
