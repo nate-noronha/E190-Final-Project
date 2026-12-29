@@ -572,7 +572,11 @@ class GeminiService:
         if steps:
             lines = []
             for s in steps:
-                signoff = " [STEWARD SIGN-OFF REQUIRED]" if s.requires_steward_signoff else ""
+                signoff = (
+                    " [STEWARD SIGN-OFF REQUIRED]"
+                    if getattr(s, "requires_steward_signoff", False)
+                    else ""
+                )
                 lines.append(
                     f"  Step {s.step_order}: {s.title} ({s.subsystem}){signoff}\n"
                     f"    {s.instructions[:200]}"

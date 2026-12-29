@@ -719,6 +719,8 @@ def guest_project_chat(
             instructions=s.instructions,
             facility=s.facility,
             safety_level=s.safety_level,
+            requires_steward_signoff=s.requires_steward_signoff,
+            safety_notes=s.safety_notes,
         )
         for s in payload.steps
     ]
